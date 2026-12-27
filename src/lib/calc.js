@@ -12,8 +12,11 @@ export const rupees = (n) => (Math.round(n) < 0 ? '-' : '') + '₹' + Math.abs(M
 export const isRepeating = (t) => !!t.repeat && t.repeat !== 'none'
 export const isTaskDone = (t, now) => (isRepeating(t) ? t.last === now : !!t.done)
 
+// Exams and reviews can run over several days.
+export const lastTaskDay = (t) => (isDate(t.end) && t.end > t.date ? t.end : t.date)
+
 export function isDue(t, now) {
-  if (!isRepeating(t)) return !t.done && t.date === now
+  if (!isRepeating(t)) return !t.done && isDate(t.date) && t.date <= now && now <= lastTaskDay(t)
   if (isDate(t.date) && t.date > now) return false
   const day = toDate(now).getDay()
   if (t.repeat === 'daily') return true
@@ -29,7 +32,7 @@ export function todayTasks(data, now) {
       .filter((t) => isDue(t, now) || (!isRepeating(t) && t.done && t.doneOn === now))
       .sort((a, b) => isTaskDone(a, now) - isTaskDone(b, now) || byTime(a, b)),
     carried: all
-      .filter((t) => !isRepeating(t) && !t.done && isDate(t.date) && t.date < now)
+      .filter((t) => !isRepeating(t) && !t.done && isDate(t.date) && lastTaskDay(t) < now)
       .sort((a, b) => a.date.localeCompare(b.date)),
   }
 }
@@ -70,7 +73,8 @@ export function events(data, now) {
   for (const t of list(data.tasks)) {
     if (!isDate(t.date) || isRepeating(t) || t.done) continue
     const academic = t.type === 'academic'
-    out.push({ date: t.date, time: t.time, title: t.title, type: academic ? 'acad' : 'daily', kind: 'task', id: t.id, hard: academic })
+    const end = lastTaskDay(t) > t.date ? t.end : ''
+    out.push({ date: t.date, time: t.time, end, title: t.title, type: academic ? 'acad' : 'daily', kind: 'task', id: t.id, hard: academic })
   }
   for (const p of list(data.projects)) {
     if (!isActive(p)) continue

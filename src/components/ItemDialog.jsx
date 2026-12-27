@@ -16,6 +16,7 @@ const FORMS = {
       ['title', 'Task', 'text', true],
       ['type', 'Type', { daily: 'Daily task', academic: 'Academic (exam, assignment)' }],
       ['date', 'Date', 'date', true],
+      ['end', 'Last day, if it runs over several days (optional)', 'date'],
       ['time', 'Time (optional)', 'time'],
       ['repeat', 'Repeat', { none: 'Does not repeat', daily: 'Every day', weekdays: 'Weekdays', weekly: 'Every week' }],
       ['note', 'Note', 'area'],
@@ -163,7 +164,7 @@ function ItemForm({ kind, id, preset, message, ideaId, close }) {
     if (busy) return
     const doc = { ...old, ...preset }
     for (const f of form.fields) doc[f[0]] = fromField(f, values[f[0]], old)
-    if ((doc.dates || []).some((d) => d.end && d.end < d.date) || (doc.back && doc.back < doc.travel))
+    if ((doc.dates || []).some((d) => d.end && d.end < d.date) || (doc.back && doc.back < doc.travel) || (doc.end && doc.end < doc.date))
       return setError('The end date is before the start date. Change one of them.')
     if (base === 'spend' && !doc.amount) return setError('The amount needs to be more than zero.')
 

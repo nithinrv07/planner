@@ -35,6 +35,12 @@ describe('tasks', () => {
     expect(r.carried.map((t) => t.id)).toEqual(['a'])
     expect(r.rows.map((t) => t.id)).toEqual(['c'])
   })
+  test('a review over several days is due each day and carries over only after it ends', () => {
+    const d = data({ tasks: { r: { title: 'Review', type: 'academic', date: '2026-12-28', end: '2026-12-31' } } })
+    const on = (now) => { const r = todayTasks(d, now); return [r.rows.length, r.carried.length] }
+    expect([on('2026-12-27'), on('2026-12-28'), on('2026-12-31'), on('2027-01-01')]).toEqual([[0, 0], [1, 0], [1, 0], [0, 1]])
+    expect(events(d, '2026-12-27')[0]).toMatchObject({ date: '2026-12-28', end: '2026-12-31', hard: true })
+  })
   test('unticking a repeating task restores its last date', () => {
     const t = { repeat: 'daily', last: '2027-01-01' }
     const ticked = { ...t, ...tickPatch(t, '2027-01-02') }

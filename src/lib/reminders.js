@@ -15,7 +15,7 @@ const clock = (t) => {
   const [h, m] = t.split(':').map(Number)
   return `${h % 12 || 12}${m ? `:${String(m).padStart(2, '0')}` : ''} ${h < 12 ? 'am' : 'pm'}`
 }
-const when = (days, date, time) => `${days === 1 ? 'Tomorrow' : `In ${days} days`}, ${fmtFull(date)}${time ? ` at ${clock(time)}` : ''}`
+const when = (days, date, time, end) => `${days === 1 ? 'Tomorrow' : `In ${days} days`}, ${fmtFull(date)}${end > date ? ` to ${fmtFull(end)}` : ''}${time ? ` at ${clock(time)}` : ''}`
 
 // A stage you have already completed needs no alert.
 const isPast = (p, d) =>
@@ -27,15 +27,15 @@ export function reminders(data, from, to) {
   const push = (id, ms, title, body, tab) => {
     if (ms > from && ms <= to) out.push({ key: `${id}@${ms}`, at: ms, title, body, tab })
   }
-  const ahead = (id, days, { title, date, time, tab }) => {
-    for (const n of days) push(`${id}:${n}d`, at(addDays(date, -n), MORNING), title, when(n, date, time), tab)
+  const ahead = (id, days, { title, date, time, end, tab }) => {
+    for (const n of days) push(`${id}:${n}d`, at(addDays(date, -n), MORNING), title, when(n, date, time, end), tab)
   }
   const today = []
   for (let d = indianDay(from); d <= indianDay(to); d = addDays(d, 1)) today.push(d)
 
   for (const t of list(data.tasks)) {
     if (t.type === 'academic' && !isRepeating(t)) {
-      if (!t.done && isDate(t.date)) ahead(`task/${t.id}`, [7, 1], { title: t.title, date: t.date, time: t.time, tab: 'calendar' })
+      if (!t.done && isDate(t.date)) ahead(`task/${t.id}`, [7, 1], { title: t.title, date: t.date, time: t.time, end: t.end, tab: 'calendar' })
     } else if (t.time) {
       for (const d of today) if (isDue(t, d) && t.last !== d) push(`task/${t.id}`, at(d, t.time), t.title, `Now, ${clock(t.time)}`, 'today')
     }

@@ -17,8 +17,8 @@ function DayPanel() {
   const done = rows.filter((t) => isTaskDone(t, now)).length
   const tick = (t) => patch('tasks', t.id, tickPatch(t, now))
   const snooze = async (t) => {
-    if (await patch('tasks', t.id, { date: addDays(now, 1), moves: (t.moves || 0) + 1 }))
-      notify('Moved to tomorrow', () => patch('tasks', t.id, { date: t.date, moves: t.moves || 0 }))
+    if (await patch('tasks', t.id, { date: addDays(now, 1), end: '', moves: (t.moves || 0) + 1 }))
+      notify('Moved to tomorrow', () => patch('tasks', t.id, { date: t.date, end: t.end || '', moves: t.moves || 0 }))
   }
   const add = (title) => save('tasks', newId(), { title, type: 'daily', date: now, repeat: 'none', done: false, moves: 0 })
 
@@ -56,7 +56,7 @@ function DayPanel() {
           <List className="mt-3 divide-on/20 border-on/20">
             {rows.map((t) => {
               const isDone = isTaskDone(t, now)
-              const detail = [t.time, isRepeating(t) && REPEAT[t.repeat]].filter(Boolean).join(', ')
+              const detail = [t.end > t.date && !isRepeating(t) && `until ${fmtFull(t.end)}`, t.time, isRepeating(t) && REPEAT[t.repeat]].filter(Boolean).join(', ')
               return (
                 <Item key={t.id}>
                   <label className="flex min-h-11 flex-1 cursor-pointer items-center gap-3">
