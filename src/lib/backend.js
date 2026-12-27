@@ -6,6 +6,8 @@ import { createClient } from '@supabase/supabase-js'
 
 const url = import.meta.env.VITE_SUPABASE_URL
 const key = import.meta.env.VITE_SUPABASE_KEY
+// Set when someone arrives from an email link that was already used or is too old.
+export const linkError = new URLSearchParams(globalThis.location?.hash.slice(1)).get('error_description')
 export const supabase = url && key ? createClient(url, key) : null
 
 // Google sign-in only works once it is turned on in the Supabase project.

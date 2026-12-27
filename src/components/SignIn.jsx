@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
-import { googleIsOn, supabase } from '../lib/backend.js'
+import { googleIsOn, linkError, supabase } from '../lib/backend.js'
 import { Button } from './ui.jsx'
 
 export function SignIn() {
   const [email, setEmail] = useState('')
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useState(linkError ? 'That sign-in link was already used or has expired. Send a new one and open the latest email.' : '')
   const [busy, setBusy] = useState(false)
   const [google, setGoogle] = useState(false)
   useEffect(() => {
