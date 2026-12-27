@@ -245,7 +245,7 @@ export function DialogProvider({ children }) {
     if (!open && ref.current.open) ref.current.close()
   }, [open])
 
-  const show = (o) => setOpen({ ...o, key: newId() })
+  const show = (o) => setOpen({ ...o, formKey: newId() })
   const api = {
     pick: () => show({ kind: 'pick' }),
     add: (kind, options) => show({ kind, ...options }),
@@ -286,7 +286,7 @@ export function DialogProvider({ children }) {
             </div>
           </>
         ) : (
-          open && <ItemForm {...open} close={close} />
+          open && <ItemForm key={open.formKey} {...open} close={close} />
         )}
       </dialog>
     </DialogContext>
