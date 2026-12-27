@@ -22,6 +22,14 @@ Without Supabase settings, everything is saved in the current browser only.
 
 On Vercel, add the same two variables to the project and deploy again.
 
+## Phone alerts
+
+1. Make a key pair with `npx web-push generate-vapid-keys`. On Vercel, save it as `VITE_VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`, then deploy. The private key stays on the server.
+2. Put your live address in `tick` in `supabase/reminders.sql`, then run that file in the Supabase SQL editor.
+3. In the planner, open Today and press "Turn on alerts" on each device.
+
+Every 5 minutes the database calls `/api/send-reminders`, which works out what is due (`src/lib/reminders.js`) and sends it.
+
 ## Where things are
 
 | Path | What |

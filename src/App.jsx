@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Alerts } from './components/Alerts.jsx'
 import { Footer } from './components/Footer.jsx'
 import { DialogProvider, useDialog } from './components/ItemDialog.jsx'
 import { SignIn } from './components/SignIn.jsx'
@@ -26,7 +27,13 @@ function Planner() {
   useEffect(() => {
     const sync = () => setTab(tabFromUrl())
     addEventListener('hashchange', sync)
-    return () => removeEventListener('hashchange', sync)
+    // Sent when an alert is tapped while the planner is already open
+    const open = (e) => e.data?.hash && (location.hash = e.data.hash)
+    navigator.serviceWorker?.addEventListener('message', open)
+    return () => {
+      removeEventListener('hashchange', sync)
+      navigator.serviceWorker?.removeEventListener('message', open)
+    }
   }, [])
   const go = (t) => {
     location.hash = t
@@ -53,6 +60,7 @@ function Planner() {
       </nav>
       <main className="mx-auto max-w-[1160px] p-4 pb-44 sm:pb-28">
         <View go={go} />
+        {tab === 'today' && <Alerts />}
         <Footer />
       </main>
       <button

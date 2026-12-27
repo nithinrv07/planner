@@ -1,4 +1,5 @@
 import { useRef } from 'react'
+import { turnOff } from '../lib/alerts.js'
 import { supabase } from '../lib/backend.js'
 import { iso } from '../lib/dates.js'
 import { parseBackup } from '../lib/state.js'
@@ -34,13 +35,19 @@ export function Footer() {
     notify(`${saved} of ${items.length} items restored`)
   }
 
+  // The next person on this device should not get your alerts.
+  async function signOut() {
+    await turnOff().catch(() => {})
+    await supabase.auth.signOut({ scope: 'local' })
+  }
+
   return (
     <footer className="mt-10 flex flex-wrap items-center gap-2">
       <Button onClick={download} disabled={!ready}>Download backup</Button>
       <Button onClick={() => file.current.click()} disabled={!ready}>Restore backup</Button>
       <input ref={file} type="file" accept=".json,.txt,application/json,text/plain" hidden onChange={restore} />
       {supabase ? (
-        <Button onClick={() => supabase.auth.signOut({ scope: 'local' })}>Sign out</Button>
+        <Button onClick={signOut}>Sign out</Button>
       ) : (
         <p className="text-sm text-mute">Saved in this browser only.</p>
       )}

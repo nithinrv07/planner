@@ -27,7 +27,7 @@ const FORMS = {
     fields: [
       ['name', 'Name', 'text', true],
       ['kind', 'Kind', KINDS],
-      ['dates', 'Dates', 'rows', [['label', 'What', 'text'], ['date', 'Date', 'date'], ['end', 'Ends (optional)', 'date']]],
+      ['dates', 'Dates', 'rows', [['label', 'What', 'text'], ['date', 'Date', 'date'], ['time', 'Time (optional)', 'time'], ['end', 'Ends (optional)', 'date']]],
       ['next', 'Next step', 'text'],
       ['nextDate', 'Next step by', 'date'],
       ['link', 'Link (starts with https://)', 'url'],
@@ -128,9 +128,9 @@ function Rows({ legend, cols, value, onChange }) {
     <fieldset className="grid gap-2">
       <legend className="font-semibold">{legend}</legend>
       {value.map((r, i) => (
-        <div key={i} className="grid grid-cols-2 gap-1.5 border-b-[1.5px] border-line pb-2 sm:grid-cols-3">
+        <div key={i} className={`grid grid-cols-2 gap-1.5 border-b-[1.5px] border-line pb-2 ${cols.length === 3 ? 'sm:grid-cols-3' : ''}`}>
           {cols.map(([k, label, type], n) => (
-            <label key={k} className={`text-sm ${n === 0 ? 'max-sm:col-span-2' : ''}`}>
+            <label key={k} className={`text-sm ${n > 0 ? '' : cols.length === 3 ? 'max-sm:col-span-2' : ''}`}>
               {label}
               <input className="field text-base" {...inputProps(type)} value={r[k] ?? ''} onChange={(e) => set(i, k, e.target.value)} />
             </label>

@@ -78,7 +78,7 @@ export function events(data, now) {
     for (const d of p.dates || []) {
       if (!isDate(d.date)) continue
       const end = isDate(d.end) && d.end > d.date ? d.end : ''
-      out.push({ ...base, date: d.date, end, title: `${p.name}: ${d.label || 'date'}`, hard: true })
+      out.push({ ...base, date: d.date, time: d.time, end, title: `${p.name}: ${d.label || 'date'}`, hard: true })
     }
     if (p.next && isDate(p.nextDate)) out.push({ ...base, date: p.nextDate, title: `${p.name}: ${p.next}` })
   }
@@ -216,7 +216,7 @@ export function parseSpend(text) {
 export function calendarLink(e) {
   const compact = (s) => s.replace(/-/g, '')
   const q = new URLSearchParams({ action: 'TEMPLATE', text: e.title })
-  if (e.time) {
+  if (e.time && !e.end) {
     const [h, m] = e.time.split(':').map(Number)
     const end = Math.min(h * 60 + m + 30, 1439)
     const t = (mins) => `${compact(e.date)}T${String(Math.floor(mins / 60)).padStart(2, '0')}${String(mins % 60).padStart(2, '0')}00`

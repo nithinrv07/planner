@@ -1,0 +1,74 @@
+// Works out which phone alerts fall between two moments. Runs on the server.
+// Dates and times in the planner are Indian time, which has no daylight saving.
+import { isActive, isDue, isRepeating, list, projectType, tripLegs } from './calc.js'
+import { addDays, fmtFull, isDate, toDate } from './dates.js'
+
+const OFFSET = '+05:30'
+const MORNING = '09:00' // for alerts that come days ahead
+const EVENING = '19:00' // the evening before ticket booking opens
+const END_OF_DAY = '23:59' // for deadlines saved without a time
+const HOUR = 36e5
+
+const at = (date, time) => Date.parse(`${date}T${time}:00${OFFSET}`)
+export const indianDay = (ms) => new Date(ms + 5.5 * HOUR).toISOString().slice(0, 10)
+const clock = (t) => {
+  const [h, m] = t.split(':').map(Number)
+  return `${h % 12 || 12}${m ? `:${String(m).padStart(2, '0')}` : ''} ${h < 12 ? 'am' : 'pm'}`
+}
+const when = (days, date, time) => `${days === 1 ? 'Tomorrow' : `In ${days} days`}, ${fmtFull(date)}${time ? ` at ${clock(time)}` : ''}`
+
+// A stage you have already completed needs no alert.
+const isPast = (p, d) =>
+  p.kind === 'hackathon' &&
+  ((/regist/i.test(d.label) && p.status !== 'found') || (/subm|deadline/i.test(d.label) && /submitted|waiting/.test(p.status)))
+
+export function reminders(data, from, to) {
+  const out = []
+  const push = (id, ms, title, body, tab) => {
+    if (ms > from && ms <= to) out.push({ key: `${id}@${ms}`, at: ms, title, body, tab })
+  }
+  const ahead = (id, days, { title, date, time, tab }) => {
+    for (const n of days) push(`${id}:${n}d`, at(addDays(date, -n), MORNING), title, when(n, date, time), tab)
+  }
+  const today = []
+  for (let d = indianDay(from); d <= indianDay(to); d = addDays(d, 1)) today.push(d)
+
+  for (const t of list(data.tasks)) {
+    if (t.type === 'academic' && !isRepeating(t)) {
+      if (!t.done && isDate(t.date)) ahead(`task/${t.id}`, [7, 1], { title: t.title, date: t.date, time: t.time, tab: 'calendar' })
+    } else if (t.time) {
+      for (const d of today) if (isDue(t, d) && t.last !== d) push(`task/${t.id}`, at(d, t.time), t.title, `Now, ${clock(t.time)}`, 'today')
+    }
+  }
+
+  for (const p of list(data.projects).filter(isActive)) {
+    const hack = projectType(p) === 'hack'
+    for (const d of p.dates || []) {
+      if (!isDate(d.date) || isPast(p, d)) continue
+      const label = d.label || 'Date'
+      const id = `project/${p.id}/${label}`
+      const item = { title: `${p.name}: ${label}`, date: d.date, time: d.time, tab: 'projects' }
+      if (p.kind === 'internship' && /end/i.test(label)) {
+        push(`${id}:14d`, at(addDays(d.date, -14), MORNING), `${p.name} ends in 2 weeks`, 'Ask for your certificate and finish your report', 'projects')
+        continue
+      }
+      ahead(id, [7, 3, 1], item)
+      if (!hack) continue
+      const end = at(d.date, d.time || END_OF_DAY)
+      push(`${id}:3h`, end - 3 * HOUR, item.title, d.time ? `3 hours left, ${clock(d.time)} today` : 'Today is the last day', 'projects')
+    }
+    // Internship update, every Friday at 6 pm
+    if (p.kind === 'internship')
+      for (const d of today) if (toDate(d).getDay() === 5) push(`weekly/${p.id}`, at(d, '18:00'), `${p.name}: weekly update`, 'Write down what you did this week', 'projects')
+  }
+
+  for (const t of list(data.trips)) {
+    if (t.status !== 'book') continue
+    for (const { date, word, opens } of tripLegs(t)) {
+      const body = `${word === 'travel' ? 'Travel' : 'Return'} on ${fmtFull(date)}`
+      push(`trip/${t.id}/${word}:eve`, at(addDays(opens, -1), EVENING), `${t.name}: booking opens tomorrow at 8 am`, body, 'calendar')
+      push(`trip/${t.id}/${word}:open`, at(opens, '07:45'), `${t.name}: booking opens in 15 minutes`, body, 'calendar')
+    }
+  }
+  return out.sort((a, b) => a.at - b.at)
+}
