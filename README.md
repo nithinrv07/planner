@@ -17,7 +17,7 @@ Without Supabase settings, everything is saved in the current browser only.
 1. Create a project at supabase.com and run `supabase/schema.sql` in its SQL editor.
 2. Copy `.env.example` to `.env` and fill in the project URL and the **publishable** (or anon) key. Never use the secret or `service_role` key here: these values end up in the browser.
 3. In Authentication, URL Configuration, add `http://localhost:5173` and your live address as redirect URLs.
-4. Email links work straight away. For "Continue with Google", turn on the Google provider in Supabase.
+4. Email links work straight away. The "Continue with Google" button appears once the Google provider is turned on in Supabase.
 5. After your first sign-in, turn off new sign-ups in Supabase if only you will use it.
 
 On Vercel, add the same two variables to the project and deploy again.

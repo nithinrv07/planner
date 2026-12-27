@@ -8,6 +8,13 @@ const url = import.meta.env.VITE_SUPABASE_URL
 const key = import.meta.env.VITE_SUPABASE_KEY
 export const supabase = url && key ? createClient(url, key) : null
 
+// Google sign-in only works once it is turned on in the Supabase project.
+export const googleIsOn = () =>
+  fetch(`${url}/auth/v1/settings`, { headers: { apikey: key } })
+    .then((r) => r.json())
+    .then((s) => !!s.external?.google)
+    .catch(() => false)
+
 const KEY = 'planner:v1'
 
 export function localBackend(storage = localStorage) {
