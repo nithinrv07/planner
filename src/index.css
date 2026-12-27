@@ -1,0 +1,78 @@
+@import 'tailwindcss';
+
+/* Mukta Malar only has old-style digits, which are hard to read in amounts and dates. */
+@font-face {
+  font-family: 'Planner Digits';
+  font-weight: 400;
+  font-display: swap;
+  src: url('@fontsource/baloo-thambi-2/files/baloo-thambi-2-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+30-39;
+}
+@font-face {
+  font-family: 'Planner Digits';
+  font-weight: 600;
+  font-display: swap;
+  src: url('@fontsource/baloo-thambi-2/files/baloo-thambi-2-latin-600-normal.woff2') format('woff2');
+  unicode-range: U+30-39;
+}
+
+@theme {
+  --font-sans: 'Planner Digits', 'Mukta Malar', 'Segoe UI', sans-serif;
+  --font-head: 'Baloo Thambi 2', 'Trebuchet MS', sans-serif;
+  --color-bg: #fff;
+  --color-ink: #211c2b;
+  --color-mute: #655e72;
+  --color-line: #e6e1ec;
+  --color-soft: #f6f3f9;
+  --color-holiday: #ffe3dd;
+  --color-diary: #ece6fb;
+  /* Text on the bright section colours, in light and dark mode */
+  --color-on: #211c2b;
+  --color-daily: #ffc928;
+  --color-hack: #6a3df0;
+  --color-acad: #1f6fe5;
+  --color-trip: #ff7a63;
+  --color-proj: #2fc27a;
+  --color-idea: #ff7fb8;
+  --color-money: #25bdb2;
+}
+
+@layer base {
+  :root { color-scheme: light dark; }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --color-bg: #17141d;
+      --color-ink: #f5f1fa;
+      --color-mute: #b3aac2;
+      --color-line: #3a3446;
+      --color-soft: #231f2c;
+      --color-holiday: #54302b;
+      --color-diary: #2c2540;
+    }
+  }
+  body { @apply overflow-x-clip bg-bg font-sans text-base text-ink; }
+  h1, h2, h3 { @apply font-head leading-tight font-bold; }
+  h2 { @apply text-2xl; }
+  h3 { @apply text-lg; }
+  button, summary, select, [type='checkbox'] { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--color-acad); outline-offset: 2px; }
+  ::placeholder { color: var(--color-mute); opacity: 1; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+}
+
+@layer components {
+  /* A tone sets the section colour (--c) and the text colour that is readable on it (--t). */
+  .tone-daily { --c: var(--color-daily); --t: var(--color-on); }
+  .tone-hack { --c: var(--color-hack); --t: #fff; }
+  .tone-acad { --c: var(--color-acad); --t: #fff; }
+  .tone-trip { --c: var(--color-trip); --t: var(--color-on); }
+  .tone-proj { --c: var(--color-proj); --t: var(--color-on); }
+  .tone-idea { --c: var(--color-idea); --t: var(--color-on); }
+  .tone-money { --c: var(--color-money); --t: var(--color-on); }
+  .field { @apply min-h-11 w-full min-w-0 rounded-xl border-[1.5px] border-line bg-bg px-3 py-2 text-ink; }
+  /* Fields on a bright panel stay white in both modes */
+  .field-bright { @apply border-transparent bg-white text-on; color-scheme: light; }
+  .field-bright::placeholder { color: #655e72; }
+}

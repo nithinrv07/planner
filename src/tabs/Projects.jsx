@@ -1,0 +1,111 @@
+import { useState } from 'react'
+import { useDialog } from '../components/ItemDialog.jsx'
+import { Button, Empty, Heading, Options } from '../components/ui.jsx'
+import { isActive, list, matchingIdeas, projectType, upcomingDates } from '../lib/calc.js'
+import { KINDS, statusesFor } from '../lib/constants.js'
+import { daysBetween, fmt, isDate, relative } from '../lib/dates.js'
+import { useStore } from '../lib/store.jsx'
+
+function Card({ p }) {
+  const { data, now, patch, notify } = useStore()
+  const { edit, setProjectStatus } = useDialog()
+  const dates = (p.dates || []).filter((d) => isDate(d.date))
+  const checks = p.checklist || []
+  const ideas = matchingIdeas(p, data)
+  const details = [['Team', p.team], ['Problem', p.problem], ['Files needed', p.files], ['Notes', p.notes]].filter((x) => x[1])
+  const link = /^https:\/\//.test(p.link || '') && p.link
+  const check = (i) => patch('projects', p.id, { updated: now, checklist: checks.map((c, j) => (j === i ? { ...c, d: !c.d } : c)) })
+
+  return (
+    <article className={`tone-${projectType(p)} overflow-hidden rounded-3xl bg-soft`}>
+      <header className="bg-(--c) px-4.5 py-4 text-(--t)">
+        <p className="text-sm">{KINDS[p.kind] || 'Project'}</p>
+        <h3 className="text-[22px] wrap-anywhere">{p.name}</h3>
+      </header>
+      <div className="grid gap-2.5 px-4.5 py-3.5 wrap-anywhere">
+        <div className="flex gap-2">
+          <select className="field flex-1" aria-label={`Status of ${p.name}`} value={p.status} onChange={(e) => setProjectStatus(p.id, e.target.value)}>
+            <Options of={statusesFor(p.kind)} />
+          </select>
+          <Button look="card" onClick={() => edit('project', p.id)} aria-label={`Edit ${p.name}`}>Edit</Button>
+        </div>
+        {dates.length ? (
+          <dl className="grid gap-1.5">
+            {dates.map((d, i) => (
+              <div key={i} className="flex justify-between gap-2.5">
+                <dt className="font-semibold">{d.label || 'Date'}</dt>
+                <dd className="text-right">
+                  {fmt(d.date)}{isDate(d.end) && ` to ${fmt(d.end)}`}
+                  <span className="block text-sm text-mute">{(d.end || d.date) < now ? 'Passed' : relative(Math.max(0, daysBetween(now, d.date)))}</span>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        ) : (
+          <p className="text-mute">No dates yet</p>
+        )}
+        <div>
+          <strong className="font-semibold">Next step</strong>
+          <p>{p.next ? `${p.next}${isDate(p.nextDate) ? `, by ${fmt(p.nextDate)}` : ''}` : <span className="text-mute">Not set</span>}</p>
+        </div>
+        {checks.length > 0 && (
+          <details>
+            <summary className="min-h-8 font-semibold">Checklist, {checks.filter((c) => c.d).length} of {checks.length}</summary>
+            {checks.map((c, i) => (
+              <label key={i} className="flex min-h-11 cursor-pointer items-center gap-2.5 py-1">
+                <input type="checkbox" className="size-5.5 shrink-0 accent-ink" checked={!!c.d} onChange={() => check(i)} />
+                <span className={c.d ? 'line-through opacity-65' : ''}>{c.t}</span>
+              </label>
+            ))}
+          </details>
+        )}
+        {(details.length > 0 || link) && (
+          <details>
+            <summary className="min-h-8 font-semibold">Details</summary>
+            {details.map(([k, v]) => <p key={k} className="whitespace-pre-wrap"><strong className="font-semibold">{k}:</strong> {v}</p>)}
+            {link && <a className="inline-block py-2 underline" href={link} target="_blank" rel="noopener">Open the event page</a>}
+          </details>
+        )}
+        {ideas.length > 0 && <p><strong className="font-semibold">Your matching ideas:</strong> {ideas.map((i) => i.text).join('; ')}</p>}
+        <Button
+          look="card"
+          onClick={async () => (await patch('projects', p.id, { updated: now })) && notify('Marked as worked on today')}
+        >
+          I worked on this today
+        </Button>
+      </div>
+    </article>
+  )
+}
+
+export default function Projects() {
+  const { data, now, ready } = useStore()
+  const { add } = useDialog()
+  const [kind, setKind] = useState('all')
+  const next = (p) => upcomingDates(p, now).map((d) => d.date).sort()[0] || '9'
+  const shown = list(data.projects)
+    .filter((p) => kind === 'all' || p.kind === kind)
+    .sort((a, b) => isActive(b) - isActive(a) || next(a).localeCompare(next(b)) || a.name.localeCompare(b.name))
+
+  return (
+    <>
+      <Heading title={<h1 className="text-[34px]">Projects</h1>}>
+        <Button look="dark" onClick={() => add('project')}>Add project</Button>
+      </Heading>
+      <div className="mb-3.5 flex flex-wrap gap-2">
+        {Object.entries({ all: 'All', ...KINDS }).map(([k, t]) => (
+          <button key={k} aria-pressed={kind === k} onClick={() => setKind(k)} className="min-h-11 rounded-full bg-soft px-3.5 font-semibold aria-pressed:bg-ink aria-pressed:text-bg">
+            {t}
+          </button>
+        ))}
+      </div>
+      {shown.length ? (
+        <div className="grid items-start gap-3.5 sm:grid-cols-[repeat(auto-fill,minmax(330px,1fr))]">
+          {shown.map((p) => <Card key={p.id} p={p} />)}
+        </div>
+      ) : (
+        <Empty ready={ready}>Nothing here yet. Add a project to start.</Empty>
+      )}
+    </>
+  )
+}

@@ -1,0 +1,293 @@
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
+import { clashes, events, hasSubmissionDate } from '../lib/calc.js'
+import { CATEGORIES, KINDS, TICKET, statusesFor } from '../lib/constants.js'
+import { newId, useStore } from '../lib/store.jsx'
+import { Button, Options } from './ui.jsx'
+
+const DialogContext = createContext(null)
+export const useDialog = () => useContext(DialogContext)
+
+// Field: [name, label, type, required or row columns]. An object as type is a set of choices.
+const FORMS = {
+  task: {
+    c: 'tasks',
+    title: 'task',
+    fields: [
+      ['title', 'Task', 'text', true],
+      ['type', 'Type', { daily: 'Daily task', academic: 'Academic (exam, assignment)' }],
+      ['date', 'Date', 'date', true],
+      ['time', 'Time (optional)', 'time'],
+      ['repeat', 'Repeat', { none: 'Does not repeat', daily: 'Every day', weekdays: 'Weekdays', weekly: 'Every week' }],
+      ['note', 'Note', 'area'],
+    ],
+  },
+  project: {
+    c: 'projects',
+    title: 'project',
+    fields: [
+      ['name', 'Name', 'text', true],
+      ['kind', 'Kind', KINDS],
+      ['dates', 'Dates', 'rows', [['label', 'What', 'text'], ['date', 'Date', 'date'], ['end', 'Ends (optional)', 'date']]],
+      ['next', 'Next step', 'text'],
+      ['nextDate', 'Next step by', 'date'],
+      ['link', 'Link (starts with https://)', 'url'],
+      ['team', 'Team members', 'text'],
+      ['problem', 'Problem statement', 'area'],
+      ['files', 'Files needed (PPT, video, repo)', 'text'],
+      ['checklist', 'Checklist, one item per line', 'lines'],
+      ['tags', 'Tags, separated by commas', 'tags'],
+      ['notes', 'Notes', 'area'],
+    ],
+  },
+  idea: { c: 'ideas', title: 'idea', fields: [['text', 'Idea', 'area', true], ['tags', 'Tags, separated by commas', 'tags']] },
+  trip: {
+    c: 'trips',
+    title: 'trip',
+    fields: [
+      ['name', 'Trip or festival', 'text', true],
+      ['travel', 'Travel date', 'date', true],
+      ['back', 'Return date (optional)', 'date'],
+      ['status', 'Ticket', TICKET],
+    ],
+  },
+  spend: {
+    c: 'spends',
+    title: 'money entry',
+    fields: [
+      ['amount', 'Amount in rupees', 'number', true],
+      ['note', 'What for, or who', 'text', true],
+      ['kind', 'Type', { out: 'I spent it', in: 'Money in', lent: 'I lent it' }],
+      ['cat', 'Category', Object.fromEntries(CATEGORIES.map((c) => [c, c]))],
+      ['date', 'Date', 'date', true],
+    ],
+  },
+  budget: {
+    c: 'settings',
+    title: 'monthly budget',
+    fields: [
+      ['budget', 'Money for the month, in rupees', 'number', true],
+      ['savings', 'Savings to set aside', 'number'],
+      ['bills', 'Monthly bills', 'rows', [['name', 'Bill', 'text'], ['amount', 'Amount', 'number'], ['day', 'Day of month', 'number']]],
+    ],
+  },
+}
+
+const PICK = [
+  ['task', 'Task', 'daily'],
+  ['hackathon', 'Hackathon', 'hack'],
+  ['academic', 'Exam or assignment', 'acad'],
+  ['trip', 'Trip', 'trip'],
+  ['project', 'Project', 'proj'],
+  ['idea', 'Idea', 'idea'],
+  ['spend', 'Money', 'money'],
+]
+
+const BLANK = {
+  task: (now) => ({ type: 'daily', date: now, repeat: 'none' }),
+  academic: (now) => ({ type: 'academic', date: now, repeat: 'none' }),
+  hackathon: () => ({
+    kind: 'hackathon',
+    dates: ['Registration closes', 'Submission', 'Final', 'Result'].map((label) => ({ label })),
+  }),
+  project: () => ({ kind: 'college', dates: [{ label: 'Deadline' }] }),
+  trip: () => ({ status: 'book' }),
+  spend: (now) => ({ kind: 'out', cat: 'Food', date: now }),
+}
+const FORM_OF = { academic: 'task', hackathon: 'project' }
+const TITLE_OF = { academic: 'exam or assignment', hackathon: 'hackathon' }
+
+const toField = (type, v) => {
+  if (type === 'rows') return v?.length ? v : [{}]
+  if (type === 'lines') return (v || []).map((c) => c.t).join('\n')
+  if (type === 'tags') return (v || []).join(', ')
+  return v ?? (typeof type === 'object' ? Object.keys(type)[0] : '')
+}
+const split = (s, by) => s.split(by).map((x) => x.trim()).filter(Boolean)
+
+function fromField([name, , type, cols], v, old) {
+  if (type === 'rows')
+    return v
+      .map((r) => Object.fromEntries(cols.map(([k, , t]) => [k, t === 'number' ? (r[k] ? +r[k] : '') : String(r[k] || '').trim()])))
+      .filter((r) => (name === 'dates' ? r.date : r.name))
+  if (type === 'number') return +v || 0
+  if (type === 'tags') return split(v, ',').map((t) => t.replace(/^#/, ''))
+  if (type === 'lines') return split(v, '\n').map((t) => ({ t, d: !!(old?.checklist || []).find((c) => c.t === t)?.d }))
+  return String(v).trim()
+}
+
+const numeric = { inputMode: 'decimal', min: 0, step: 'any' }
+const inputProps = (type) => ({
+  type: type === 'tags' ? 'text' : type,
+  ...(type === 'number' && numeric),
+  ...(type === 'url' && { pattern: 'https://.*', title: 'A link that starts with https://' }),
+})
+
+function Rows({ legend, cols, value, onChange }) {
+  const set = (i, k, v) => onChange(value.map((r, j) => (j === i ? { ...r, [k]: v } : r)))
+  return (
+    <fieldset className="grid gap-2">
+      <legend className="font-semibold">{legend}</legend>
+      {value.map((r, i) => (
+        <div key={i} className="grid grid-cols-2 gap-1.5 border-b-[1.5px] border-line pb-2 sm:grid-cols-3">
+          {cols.map(([k, label, type], n) => (
+            <label key={k} className={`text-sm ${n === 0 ? 'max-sm:col-span-2' : ''}`}>
+              {label}
+              <input className="field text-base" {...inputProps(type)} value={r[k] ?? ''} onChange={(e) => set(i, k, e.target.value)} />
+            </label>
+          ))}
+        </div>
+      ))}
+      <Button className="justify-self-start" onClick={() => onChange([...value, {}])}>
+        Add another
+      </Button>
+    </fieldset>
+  )
+}
+
+function ItemForm({ kind, id, preset, message, ideaId, close }) {
+  const store = useStore()
+  const { data, now, save, patch, remove, notify } = store
+  const base = FORM_OF[kind] || kind
+  const form = FORMS[base]
+  const [old] = useState(() => (id ? data[form.c][id] : null))
+  const [values, setValues] = useState(() => {
+    const from = { ...(old || BLANK[kind]?.(now)), ...preset }
+    return Object.fromEntries(form.fields.map(([name, , type]) => [name, toField(type, from[name])]))
+  })
+  const [error, setError] = useState(message || '')
+  const [busy, setBusy] = useState(false)
+  const set = (name, v) => setValues((s) => ({ ...s, [name]: v }))
+
+  async function submit(e) {
+    e.preventDefault()
+    if (busy) return
+    const doc = { ...old, ...preset }
+    for (const f of form.fields) doc[f[0]] = fromField(f, values[f[0]], old)
+    if ((doc.dates || []).some((d) => d.end && d.end < d.date) || (doc.back && doc.back < doc.travel))
+      return setError('The end date is before the start date. Change one of them.')
+    if (base === 'spend' && !doc.amount) return setError('The amount needs to be more than zero.')
+
+    if (base === 'project') {
+      doc.updated = now
+      if (!statusesFor(doc.kind)[doc.status]) doc.status = Object.keys(statusesFor(doc.kind))[0]
+    }
+    if (base === 'idea') {
+      doc.created ||= now
+      doc.status ||= 'open'
+    }
+    if (base === 'task' && !old) Object.assign(doc, { done: false, moves: 0 })
+    if (base === 'spend' && doc.kind !== 'lent') delete doc.settled
+
+    const newDocId = base === 'budget' ? 'main' : id || newId()
+    setBusy(true)
+    const ok = await save(form.c, newDocId, doc)
+    setBusy(false)
+    if (!ok) return
+    if (ideaId) patch('ideas', ideaId, { status: 'started' })
+
+    const after = { ...data, [form.c]: { ...data[form.c], [newDocId]: doc } }
+    const mine = (x) => x.kind === base && x.id === newDocId
+    const clash = clashes(events(after, now), now).find((c) => mine(c.a) || mine(c.b))
+    notify(clash ? `Saved. It clashes with ${(mine(clash.a) ? clash.b : clash.a).title}` : 'Saved')
+    close()
+  }
+
+  const heading = base === 'budget' ? 'Monthly budget' : `${id ? 'Edit' : 'Add'} ${TITLE_OF[kind] || form.title}`
+  return (
+    <form onSubmit={submit} className="grid gap-3.5">
+      <h2 id="dialog-title">{heading}</h2>
+      {form.fields.map(([name, label, type, extra]) => {
+        if (type === 'rows') return <Rows key={name} legend={label} cols={extra} value={values[name]} onChange={(v) => set(name, v)} />
+        const common = { className: 'field font-normal', value: values[name], required: extra === true, onChange: (e) => set(name, e.target.value) }
+        return (
+          <label key={name} className="grid gap-1 font-semibold">
+            {label}
+            {typeof type === 'object' ? (
+              <select {...common}>
+                <Options of={type} />
+              </select>
+            ) : type === 'area' || type === 'lines' ? (
+              <textarea rows="3" {...common} />
+            ) : (
+              <input {...inputProps(type)} {...common} />
+            )}
+          </label>
+        )
+      })}
+      <p role="alert" className="font-semibold">{error}</p>
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" look="dark" disabled={busy}>{busy ? 'Saving' : 'Save'}</Button>
+        <Button onClick={close}>Cancel</Button>
+        {id && base !== 'budget' && (
+          <Button
+            onClick={() => {
+              close()
+              remove(form.c, { ...old, id })
+            }}
+          >
+            Delete
+          </Button>
+        )}
+      </div>
+    </form>
+  )
+}
+
+export function DialogProvider({ children }) {
+  const { data, patch, now } = useStore()
+  const [open, setOpen] = useState(null)
+  const ref = useRef(null)
+  const close = () => setOpen(null)
+
+  useEffect(() => {
+    if (open && !ref.current.open) ref.current.showModal()
+    if (!open && ref.current.open) ref.current.close()
+  }, [open])
+
+  const show = (o) => setOpen({ ...o, key: newId() })
+  const api = {
+    pick: () => show({ kind: 'pick' }),
+    add: (kind, options) => show({ kind, ...options }),
+    edit: (kind, id) => data[FORMS[kind].c][id] && show({ kind, id }),
+    budget: () => show({ kind: 'budget', id: data.settings.main ? 'main' : undefined }),
+    // Marking a hackathon registered without a submission date asks for it straight away.
+    async setProjectStatus(id, status) {
+      const p = data.projects[id]
+      if ((await patch('projects', id, { status, updated: now })) && status === 'registered' && !hasSubmissionDate(p))
+        show({
+          kind: 'project',
+          id,
+          preset: { status, dates: [...(p.dates || []).filter((d) => d.date), { label: 'Submission' }] },
+          message: 'You are registered. Add the submission date now so you do not miss it.',
+        })
+    },
+  }
+
+  return (
+    <DialogContext value={api}>
+      {children}
+      <dialog
+        ref={ref}
+        onClose={close}
+        aria-labelledby="dialog-title"
+        className="m-auto max-h-[88dvh] w-[min(560px,calc(100vw-24px))] overflow-auto rounded-[28px] bg-bg p-5.5 text-ink backdrop:bg-black/55"
+      >
+        {open?.kind === 'pick' ? (
+          <>
+            <h2 id="dialog-title" className="mb-3.5">What do you want to add?</h2>
+            <div className="grid grid-cols-2 gap-2.5">
+              {PICK.map(([kind, label, tone]) => (
+                <button key={kind} onClick={() => api.add(kind)} className={`tone-${tone} min-h-19 rounded-2xl bg-(--c) px-3 font-head text-lg font-semibold text-(--t)`}>
+                  {label}
+                </button>
+              ))}
+              <button onClick={close} className="min-h-19 rounded-2xl bg-soft font-head text-lg font-semibold">Cancel</button>
+            </div>
+          </>
+        ) : (
+          open && <ItemForm {...open} close={close} />
+        )}
+      </dialog>
+    </DialogContext>
+  )
+}
