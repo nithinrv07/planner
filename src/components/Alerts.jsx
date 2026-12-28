@@ -32,7 +32,7 @@ export function Alerts() {
 
   if (!status || status === 'unsupported') return null
   return (
-    <section className="mt-10 rounded-[28px] bg-soft p-5.5">
+    <section className="rounded-[28px] bg-soft p-5.5">
       <h2>Phone alerts</h2>
       <p className="mt-1 text-mute">{TEXT[status]}</p>
       <div className="mt-3 flex flex-wrap gap-2 empty:hidden">

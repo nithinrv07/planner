@@ -1,6 +1,4 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Alerts } from './components/Alerts.jsx'
-import { Footer } from './components/Footer.jsx'
 import { DialogProvider, useDialog } from './components/ItemDialog.jsx'
 import { SignIn } from './components/SignIn.jsx'
 import { localBackend, supabase, supabaseBackend } from './lib/backend.js'
@@ -9,6 +7,7 @@ import Calendar from './tabs/Calendar.jsx'
 import Ideas from './tabs/Ideas.jsx'
 import Money from './tabs/Money.jsx'
 import Projects from './tabs/Projects.jsx'
+import Settings from './tabs/Settings.jsx'
 import Today from './tabs/Today.jsx'
 
 const TABS = {
@@ -18,12 +17,24 @@ const TABS = {
   ideas: ['Ideas', 'idea', Ideas],
   money: ['Money', 'money', Money],
 }
-const tabFromUrl = () => (TABS[location.hash.slice(1)] ? location.hash.slice(1) : 'today')
+const VIEWS = { ...Object.fromEntries(Object.entries(TABS).map(([k, t]) => [k, t[2]])), settings: Settings }
+const tabFromUrl = () => (VIEWS[location.hash.slice(1)] ? location.hash.slice(1) : 'today')
+
+const SettingsButton = ({ className, ...p }) => (
+  <button className={`min-h-11 items-center gap-2 rounded-full px-3.5 font-semibold aria-[current=page]:bg-ink aria-[current=page]:text-bg ${className}`} {...p}>
+    <svg viewBox="0 0 24 24" className="w-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+      <path d="M3 7h9M20 7h1M3 17h1M12 17h9" />
+      <circle cx="16" cy="7" r="3.2" />
+      <circle cx="8" cy="17" r="3.2" />
+    </svg>
+    Settings
+  </button>
+)
 
 function Planner() {
   const [tab, setTab] = useState(tabFromUrl)
   const { pick } = useDialog()
-  const View = TABS[tab][2]
+  const View = VIEWS[tab]
   useEffect(() => {
     const sync = () => setTab(tabFromUrl())
     addEventListener('hashchange', sync)
@@ -35,9 +46,11 @@ function Planner() {
       navigator.serviceWorker?.removeEventListener('message', open)
     }
   }, [])
-  const go = (t) => {
+  const go = (t, part) => {
     location.hash = t
-    scrollTo(0, 0)
+    setTab(t)
+    // Wait for the new page before looking for a part of it
+    requestAnimationFrame(() => (part ? document.getElementById(part)?.scrollIntoView() : scrollTo(0, 0)))
   }
 
   return (
@@ -57,11 +70,13 @@ function Planner() {
             {label}
           </button>
         ))}
+        <SettingsButton className="hidden sm:flex" aria-current={tab === 'settings' ? 'page' : undefined} onClick={() => go('settings')} />
       </nav>
       <main className="mx-auto max-w-[1160px] p-4 pb-44 sm:pb-28">
+        <div className="-mt-1 mb-2 flex justify-end sm:hidden">
+          <SettingsButton className="flex" aria-current={tab === 'settings' ? 'page' : undefined} onClick={() => go('settings')} />
+        </div>
         <View go={go} />
-        {tab === 'today' && <Alerts />}
-        <Footer />
       </main>
       <button
         onClick={pick}

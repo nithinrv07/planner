@@ -1,12 +1,15 @@
 import { useRef } from 'react'
 import { turnOff } from '../lib/alerts.js'
 import { supabase } from '../lib/backend.js'
+import { list } from '../lib/calc.js'
 import { iso } from '../lib/dates.js'
 import { parseBackup } from '../lib/state.js'
 import { useStore } from '../lib/store.jsx'
 import { Button } from './ui.jsx'
 
-export function Footer() {
+const COUNTS = [['tasks', 'tasks and exams'], ['projects', 'projects'], ['ideas', 'ideas'], ['trips', 'trips'], ['spends', 'money entries'], ['diary', 'diary days']]
+
+export function DataTools() {
   const { data, ready, save, notify } = useStore()
   const file = useRef(null)
 
@@ -42,15 +45,21 @@ export function Footer() {
   }
 
   return (
-    <footer className="mt-10 flex flex-wrap items-center gap-2">
-      <Button onClick={download} disabled={!ready}>Download backup</Button>
-      <Button onClick={() => file.current.click()} disabled={!ready}>Restore backup</Button>
-      <input ref={file} type="file" accept=".json,.txt,application/json,text/plain" hidden onChange={restore} />
-      {supabase ? (
-        <Button onClick={signOut}>Sign out</Button>
-      ) : (
-        <p className="text-sm text-mute">Saved in this browser only.</p>
-      )}
-    </footer>
+    <section>
+      <h2>Your data</h2>
+      <p className="mb-3 text-mute">
+        {ready ? COUNTS.map(([c, word]) => `${list(data[c]).length} ${word}`).join(', ') : 'Loading'}
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button onClick={download} disabled={!ready}>Download backup</Button>
+        <Button onClick={() => file.current.click()} disabled={!ready}>Restore backup</Button>
+        <input ref={file} type="file" accept=".json,.txt,application/json,text/plain" hidden onChange={restore} />
+        {supabase ? (
+          <Button onClick={signOut}>Sign out</Button>
+        ) : (
+          <p className="text-sm text-mute">Saved in this browser only.</p>
+        )}
+      </div>
+    </section>
   )
 }

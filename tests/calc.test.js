@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { addDays, addMonths, daysBetween, daysInMonth, iso } from '../src/lib/dates.js'
 import {
-  attention, calendarLink, clashes, events, ideasToReview, isDue, matchingIdeas, money, moneyWarning,
+  archive, attention, calendarLink, clashes, dropTask, events, ideasToReview, isDue, matchingIdeas, money, moneyWarning,
   parseIdea, parseSpend, rupees, tickPatch, todayTasks,
 } from '../src/lib/calc.js'
 
@@ -40,6 +40,24 @@ describe('tasks', () => {
     const on = (now) => { const r = todayTasks(d, now); return [r.rows.length, r.carried.length] }
     expect([on('2026-12-27'), on('2026-12-28'), on('2026-12-31'), on('2027-01-01')]).toEqual([[0, 0], [1, 0], [1, 0], [0, 1]])
     expect(events(d, '2026-12-27')[0]).toMatchObject({ date: '2026-12-28', end: '2026-12-31', hard: true })
+  })
+  test('the archive holds what is finished, dropped or past, and can put it back', () => {
+    const now = '2027-02-10'
+    const d = data({
+      tasks: { a: { title: 'Done', done: true, doneOn: '2027-02-09' }, b: { title: 'Open', date: now }, c: { title: 'Late', date: '2027-02-01', ...dropTask(now) }, d: { title: 'Habit', repeat: 'daily', done: true } },
+      projects: { p: { name: 'Old', kind: 'hackathon', status: 'done' }, q: { name: 'Paused', kind: 'personal', status: 'paused' } },
+      ideas: { i: { text: 'No', status: 'dropped', created: '2027-01-01' }, j: { text: 'Yes', status: 'open', created: '2027-01-01' } },
+      trips: { t: { name: 'Past', travel: '2027-01-13', back: '2027-01-17', status: 'conf' }, u: { name: 'Now', travel: '2027-02-09', back: now, status: 'conf' } },
+      spends: { s: { note: 'tea', amount: 10, kind: 'out', date: '2027-01-31' }, v: { note: 'bus', amount: 20, kind: 'out', date: '2027-02-01' } },
+      diary: { '2027-02-09': { text: 'hello' }, [now]: { text: 'today' } },
+    })
+    const found = archive(d, now)
+    expect(found.map((x) => `${x.group}/${x.id}`).sort()).toEqual(['diary/2027-02-09', 'ideas/i', 'projects/p', 'spends/s', 'tasks/a', 'tasks/c', 'trips/t'])
+    expect(todayTasks(d, now)).toMatchObject({ rows: [{ id: 'b' }, { id: 'd' }], carried: [] })
+    expect(ideasToReview(d, now).map((i) => i.id)).toEqual(['j'])
+    for (const x of found.filter((x) => x.back)) Object.assign(d[x.group][x.id], x.back)
+    expect(archive(d, now).filter((x) => x.back)).toEqual([])
+    expect(d.projects.p.status).toBe('found')
   })
   test('unticking a repeating task restores its last date', () => {
     const t = { repeat: 'daily', last: '2027-01-01' }

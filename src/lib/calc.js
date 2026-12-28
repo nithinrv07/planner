@@ -1,7 +1,7 @@
 // Pure calculations. `data` is { tasks, projects, ideas, trips, spends, diary, settings },
 // each a map of id -> document. `now` is today's date string.
 import { addDays, daysBetween, daysInMonth, fmt, fmtFull, isDate, toDate } from './dates.js'
-import { BOOKING_DAYS, CATEGORY_WORDS } from './constants.js'
+import { BOOKING_DAYS, CATEGORY_WORDS, KINDS, TICKET, statusesFor } from './constants.js'
 
 export const list = (map) => Object.entries(map || {}).map(([id, v]) => ({ ...v, id }))
 const num = (x) => +x || 0
@@ -55,7 +55,7 @@ export const upcomingDates = (p, now) => (p.dates || []).filter((d) => isDate(d.
 export function matchingIdeas(project, data) {
   if (project.kind !== 'hackathon') return []
   const tags = (project.tags || []).map((t) => t.toLowerCase())
-  return list(data.ideas).filter((i) => (i.tags || []).some((t) => tags.includes(t.toLowerCase())))
+  return list(data.ideas).filter((i) => i.status !== 'dropped' && (i.tags || []).some((t) => tags.includes(t.toLowerCase())))
 }
 
 /* ---------- calendar ---------- */
@@ -118,7 +118,7 @@ export function clashes(evs, now) {
 export function ideasToReview(data, now) {
   const seen = (i) => i.reviewed || i.created || now
   return list(data.ideas)
-    .filter((i) => i.status !== 'started' && daysBetween(seen(i), now) >= 7)
+    .filter((i) => i.status !== 'started' && i.status !== 'dropped' && daysBetween(seen(i), now) >= 7)
     .sort((a, b) => seen(a).localeCompare(seen(b)))
     .slice(0, 3)
 }
@@ -228,4 +228,33 @@ export function calendarLink(e) {
     q.set('ctz', 'Asia/Kolkata')
   } else q.set('dates', `${compact(e.date)}/${compact(addDays(lastDay(e), 1))}`)
   return `https://calendar.google.com/calendar/render?${q}`
+}
+
+/* ---------- archive ---------- */
+export const dropTask = (now) => ({ done: true, doneOn: '', droppedOn: now })
+
+// Everything finished, dropped or past, newest first. `back` is the change that makes it current again.
+export function archive(data, now) {
+  const pick = (c, keep, make) => list(data[c]).filter(keep).map((x) => ({ group: c, id: x.id, ...make(x) }))
+  const month = now.slice(0, 7)
+  return [
+    ...pick('tasks', (t) => t.done && !isRepeating(t), (t) => ({
+      title: t.title, sub: t.droppedOn ? 'Dropped' : 'Done', date: t.droppedOn || t.doneOn || t.date, form: 'task', text: t.note,
+      back: { done: false, doneOn: '', droppedOn: '' }, undo: { done: true, doneOn: t.doneOn || '', droppedOn: t.droppedOn || '' },
+    })),
+    ...pick('projects', (p) => p.status === 'done', (p) => ({
+      title: p.name, sub: `${KINDS[p.kind] || 'Project'} done`, date: p.updated, form: 'project', text: p.notes,
+      back: { status: Object.keys(statusesFor(p.kind))[0], updated: now }, undo: { status: 'done', updated: p.updated || '' },
+    })),
+    ...pick('ideas', (i) => i.status === 'started' || i.status === 'dropped', (i) => ({
+      title: i.text, sub: i.status === 'dropped' ? 'Dropped' : 'Started as a project', date: i.droppedOn || i.created, form: 'idea',
+      back: { status: 'open', droppedOn: '', reviewed: now }, undo: { status: i.status, droppedOn: i.droppedOn || '', reviewed: i.reviewed || '' },
+    })),
+    ...pick('trips', (t) => isDate(t.travel) && (t.back || t.travel) < now, (t) => ({ title: t.name, sub: TICKET[t.status], date: t.travel, form: 'trip' })),
+    ...pick('spends', (s) => isDate(s.date) && s.date.slice(0, 7) < month, (s) => ({
+      title: `${s.note || 'Money'}: ${s.kind === 'in' ? '+' : ''}${rupees(num(s.amount))}`, date: s.date, form: 'spend',
+      sub: s.kind === 'in' ? 'Money in' : s.kind === 'lent' ? (s.settled ? 'Paid back' : 'Owed to you') : s.cat || 'Other',
+    })),
+    ...pick('diary', (d) => d.text && isDate(d.id) && d.id < now, (d) => ({ title: fmtFull(d.id), sub: '', date: d.id, text: d.text })),
+  ].sort((a, b) => (b.date || '').localeCompare(a.date || ''))
 }

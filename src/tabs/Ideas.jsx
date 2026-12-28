@@ -7,13 +7,17 @@ import { fmt, isDate } from '../lib/dates.js'
 import { newId, useStore } from '../lib/store.jsx'
 
 function Idea({ idea: i, review }) {
-  const { now, patch, remove } = useStore()
+  const { now, patch, notify } = useStore()
   const { edit, add } = useDialog()
   const start = () =>
     add('project', {
       ideaId: i.id,
       preset: { kind: 'personal', name: i.text.slice(0, 80), notes: i.text.length > 80 ? i.text : '', tags: i.tags || [] },
     })
+  const drop = async () => {
+    if (await patch('ideas', i.id, { status: 'dropped', droppedOn: now }))
+      notify('Moved to the archive', () => patch('ideas', i.id, { status: i.status || 'open', droppedOn: '' }))
+  }
   return (
     <Item className="flex-wrap">
       <div className="min-w-50 flex-1">
@@ -30,7 +34,7 @@ function Idea({ idea: i, review }) {
           <Button onClick={() => edit('idea', i.id)}>Edit</Button>
         )}
         {i.status === 'started' ? <Tag tone="proj">Started</Tag> : <Button look="dark" onClick={start}>Start</Button>}
-        <Button onClick={() => remove('ideas', i, 'Dropped')}>Drop</Button>
+        <Button onClick={drop}>Drop</Button>
       </div>
     </Item>
   )
@@ -42,7 +46,7 @@ export default function Ideas() {
   const review = ideasToReview(data, now)
   const find = q.trim().toLowerCase().replace(/^#/, '')
   const shown = list(data.ideas)
-    .filter((i) => `${i.text} ${(i.tags || []).join(' ')}`.toLowerCase().includes(find))
+    .filter((i) => i.status !== 'dropped' && `${i.text} ${(i.tags || []).join(' ')}`.toLowerCase().includes(find))
     .sort((a, b) => (b.created || '').localeCompare(a.created || '') || b.id.localeCompare(a.id))
   const add = async (line) => {
     const ok = await save('ideas', newId(), { ...parseIdea(line), status: 'open', created: now })

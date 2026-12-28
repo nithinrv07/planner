@@ -38,17 +38,17 @@
 }
 
 @layer base {
-  :root { color-scheme: light dark; }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --color-bg: #17141d;
-      --color-ink: #f5f1fa;
-      --color-mute: #b3aac2;
-      --color-line: #3a3446;
-      --color-soft: #231f2c;
-      --color-holiday: #54302b;
-      --color-diary: #2c2540;
-    }
+  :root { color-scheme: light; }
+  /* index.html sets data-theme from the choice in Settings, or from the phone */
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+    --color-bg: #17141d;
+    --color-ink: #f5f1fa;
+    --color-mute: #b3aac2;
+    --color-line: #3a3446;
+    --color-soft: #231f2c;
+    --color-holiday: #54302b;
+    --color-diary: #2c2540;
   }
   body { @apply overflow-x-clip bg-bg font-sans text-base text-ink; }
   h1, h2, h3 { @apply font-head leading-tight font-bold; }

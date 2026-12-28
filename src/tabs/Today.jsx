@@ -3,7 +3,7 @@ import { Diary } from '../components/Diary.jsx'
 import { useDialog } from '../components/ItemDialog.jsx'
 import { QuickAdd } from '../components/QuickAdd.jsx'
 import { Button, CalendarLink, DaysLeft, Empty, Heading, Item, List, Tag, When } from '../components/ui.jsx'
-import { attention, events, isRepeating, isTaskDone, lastDay, money, rupees, tickPatch, todayTasks } from '../lib/calc.js'
+import { attention, dropTask, events, isRepeating, isTaskDone, lastDay, money, rupees, tickPatch, todayTasks } from '../lib/calc.js'
 import { TYPES } from '../lib/constants.js'
 import { addDays, daysBetween, fmtFull, fmtLong } from '../lib/dates.js'
 import { newId, useStore } from '../lib/store.jsx'
@@ -11,7 +11,7 @@ import { newId, useStore } from '../lib/store.jsx'
 const REPEAT = { daily: 'every day', weekdays: 'weekdays', weekly: 'every week' }
 
 function DayPanel() {
-  const { data, now, ready, save, patch, remove, notify } = useStore()
+  const { data, now, ready, save, patch, notify } = useStore()
   const { edit } = useDialog()
   const { rows, carried } = todayTasks(data, now)
   const done = rows.filter((t) => isTaskDone(t, now)).length
@@ -19,6 +19,9 @@ function DayPanel() {
   const snooze = async (t) => {
     if (await patch('tasks', t.id, { date: addDays(now, 1), end: '', moves: (t.moves || 0) + 1 }))
       notify('Moved to tomorrow', () => patch('tasks', t.id, { date: t.date, end: t.end || '', moves: t.moves || 0 }))
+  }
+  const drop = async (t) => {
+    if (await patch('tasks', t.id, dropTask(now))) notify('Moved to the archive', () => patch('tasks', t.id, { done: false, droppedOn: '' }))
   }
   const add = (title) => save('tasks', newId(), { title, type: 'daily', date: now, repeat: 'none', done: false, moves: 0 })
 
@@ -45,7 +48,7 @@ function DayPanel() {
                   <div className="flex gap-2">
                     <Button look="glass" onClick={() => tick(t)}>Done</Button>
                     <Button look="glass" onClick={() => snooze(t)}>Tomorrow</Button>
-                    <Button look="glass" onClick={() => remove('tasks', t, 'Dropped')}>Drop</Button>
+                    <Button look="glass" onClick={() => drop(t)}>Drop</Button>
                   </div>
                 </Item>
               ))}

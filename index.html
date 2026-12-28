@@ -8,6 +8,18 @@
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
     <title>Planner</title>
+    <script>
+      // Runs before anything is painted, so a dark planner never flashes white.
+      ;(function () {
+        var system = matchMedia('(prefers-color-scheme: dark)')
+        window.applyTheme = function () {
+          var t = localStorage.getItem('planner:theme')
+          document.documentElement.dataset.theme = t === 'dark' || t === 'light' ? t : system.matches ? 'dark' : 'light'
+        }
+        applyTheme()
+        system.addEventListener('change', applyTheme)
+      })()
+    </script>
     <style>
       #splash { position: fixed; inset: 0; z-index: 50; display: grid; place-content: center; justify-items: center; gap: 28px; background: #fff; color: #655e72; font: 16px/1.5 system-ui, sans-serif; transition: opacity .28s ease-out; }
       #splash.leave { opacity: 0; pointer-events: none; }
@@ -21,7 +33,7 @@
       @keyframes splash-sun { from { transform: translate(120px, -120px); } }
       @keyframes splash-tick { from { stroke-dashoffset: 1; opacity: 0; } 5% { opacity: 1; } }
       @keyframes splash-hop { 0%, 55%, 100% { transform: none; } 25% { transform: translateY(-13px); } }
-      @media (prefers-color-scheme: dark) { #splash { background: #17141d; color: #b3aac2; } }
+      [data-theme='dark'] #splash { background: #17141d; color: #b3aac2; }
       @media (prefers-reduced-motion: reduce) { #splash, #splash * { animation: none !important; transition: none; } }
     </style>
   </head>

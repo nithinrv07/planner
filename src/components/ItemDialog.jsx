@@ -235,7 +235,7 @@ function ItemForm({ kind, id, preset, message, ideaId, close }) {
 }
 
 export function DialogProvider({ children }) {
-  const { data, patch, now } = useStore()
+  const { data, patch, now, notify } = useStore()
   const [open, setOpen] = useState(null)
   const ref = useRef(null)
   const close = () => setOpen(null)
@@ -254,7 +254,10 @@ export function DialogProvider({ children }) {
     // Marking a hackathon registered without a submission date asks for it straight away.
     async setProjectStatus(id, status) {
       const p = data.projects[id]
-      if ((await patch('projects', id, { status, updated: now })) && status === 'registered' && !hasSubmissionDate(p))
+      const undo = () => patch('projects', id, { status: p.status, updated: p.updated || '' })
+      const ok = await patch('projects', id, { status, updated: now })
+      if (ok && status === 'done') notify('Moved to the archive in Settings', undo)
+      if (ok && status === 'registered' && !hasSubmissionDate(p))
         show({
           kind: 'project',
           id,

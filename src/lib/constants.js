@@ -27,6 +27,16 @@ export const HOLIDAYS = {
 // Calendar colours. "idea" is only used for labels, ideas have no dates.
 export const TYPES = { daily: 'Tasks', hack: 'Hackathons', acad: 'Academic', trip: 'Travel', proj: 'Projects' }
 
+// Archive sections: label and colour
+export const ARCHIVE = {
+  tasks: ['Tasks', 'daily'],
+  projects: ['Projects', 'proj'],
+  ideas: ['Ideas', 'idea'],
+  trips: ['Trips', 'trip'],
+  spends: ['Money', 'money'],
+  diary: ['Diary', 'hack'],
+}
+
 export const KINDS = {
   hackathon: 'Hackathon',
   event: 'Event I organise',

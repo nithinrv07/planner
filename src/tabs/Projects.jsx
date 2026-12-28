@@ -116,12 +116,14 @@ function Card({ p }) {
   )
 }
 
-export default function Projects() {
+export default function Projects({ go }) {
   const { data, now, ready } = useStore()
   const { add } = useDialog()
   const [kind, setKind] = useState('all')
   const next = (p) => upcomingDates(p, now).map((d) => d.date).sort()[0] || '9'
+  const done = list(data.projects).filter((p) => p.status === 'done').length
   const shown = list(data.projects)
+    .filter((p) => p.status !== 'done')
     .filter((p) => kind === 'all' || p.kind === kind)
     .sort((a, b) => isActive(b) - isActive(a) || next(a).localeCompare(next(b)) || a.name.localeCompare(b.name))
 
@@ -144,6 +146,7 @@ export default function Projects() {
       ) : (
         <Empty ready={ready}>Nothing here yet. Add a project to start.</Empty>
       )}
+      {done > 0 && <Button className="mt-4" onClick={() => go('settings', 'archive')}>See {done} done in the archive</Button>}
     </>
   )
 }
