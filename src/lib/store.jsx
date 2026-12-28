@@ -54,7 +54,7 @@ export function StoreProvider({ backend, children }) {
 
   // Offline still opens, so the message about it can be read.
   useEffect(() => {
-    if (state.ready || offline) hideSplash()
+    if (state.ready || offline) hideSplash(state.ready ? 500 : 0)
   }, [state.ready, offline])
 
   const actions = useMemo(() => {

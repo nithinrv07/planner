@@ -63,6 +63,10 @@
 }
 
 @layer components {
+  .welcome { animation: welcome-open .5s cubic-bezier(.3, 0, .2, 1); }
+  .welcome-line { animation: welcome-rise .45s .14s cubic-bezier(.2, .9, .3, 1) backwards; }
+  @keyframes welcome-open { from { clip-path: circle(0 at 50% 45%); } to { clip-path: circle(125% at 50% 45%); } }
+  @keyframes welcome-rise { from { opacity: 0; transform: translateY(26px); } }
   /* A tone sets the section colour (--c) and the text colour that is readable on it (--t). */
   .tone-daily { --c: var(--color-daily); --t: var(--color-on); }
   .tone-hack { --c: var(--color-hack); --t: #fff; }

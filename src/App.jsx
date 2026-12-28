@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { DialogProvider, useDialog } from './components/ItemDialog.jsx'
 import { SignIn } from './components/SignIn.jsx'
+import { Welcome } from './components/Welcome.jsx'
 import { localBackend, supabase, supabaseBackend } from './lib/backend.js'
 import { StoreProvider } from './lib/store.jsx'
 import Calendar from './tabs/Calendar.jsx'
@@ -114,6 +115,7 @@ export default function App() {
   if (!backend) return <SignIn />
   return (
     <StoreProvider key={userId || 'local'} backend={backend}>
+      <Welcome />
       <DialogProvider>
         <Planner />
       </DialogProvider>
