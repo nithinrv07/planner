@@ -121,3 +121,44 @@ test('calendar link: private, replaceable, and without notes', async () => {
   await expect(read('')).rejects.toThrow(/not allowed/)
   expect((await read(fresh)).length).toBeGreaterThan(0)
 })
+
+test('project plans, checks and updates: private, never rewritten, one running check', async () => {
+  const sql = readFileSync(new URL('../supabase/projects.sql', import.meta.url), 'utf8')
+  await db.exec(sql)
+  await db.exec(sql)
+  const add = (user, c, id, data) => as('authenticated', user, 'insert into docs (collection, id, data) values ($1, $2, $3) returning id', [c, id, data])
+  await add(A, 'projects', 'p', { name: 'P' })
+  await add(A, 'plans', 'v1', { project: 'p', version: 1, text: 'original' })
+  await add(A, 'updates', 'u1', { project: 'p', text: 'Login is done' })
+
+  // The original stays as it was, through every way of writing.
+  await expect(as('authenticated', A, `select * from patch_doc('plans', 'v1', '{"text":"new"}')`)).rejects.toThrow(/cannot change/)
+  await expect(as('authenticated', A, `update docs set collection = 'ideas' where id = 'v1'`)).rejects.toThrow(/cannot change/)
+  await expect(as('authenticated', A, `delete from docs where id = 'v1'`)).rejects.toThrow(/cannot be deleted/)
+  await as('authenticated', A, `update docs set data = data where id = 'v1'`) // restoring the same backup
+  await expect(add(A, 'plans', 'v1b', { project: 'p', version: 1 })).rejects.toThrow(/duplicate key/)
+  await add(A, 'plans', 'v2', { project: 'p', version: 2 })
+
+  await expect(add(A, 'plans', 'x', { project: 'p' })).rejects.toThrow(/project_parts/)
+  await expect(add(A, 'updates', 'x', { text: 'no project' })).rejects.toThrow(/project_parts/)
+  await expect(add(A, 'checks', 'x', { project: 'p', state: 'odd' })).rejects.toThrow(/project_parts/)
+
+  await add(A, 'checks', 'c1', { project: 'p', state: 'running' })
+  await expect(add(A, 'checks', 'c2', { project: 'p', state: 'running' })).rejects.toThrow(/duplicate key/)
+  await add(A, 'checks', 'c3', { project: 'other', state: 'running' })
+  await as('authenticated', A, `select * from patch_doc('checks', 'c1', '{"state":"done"}')`)
+  await add(A, 'checks', 'c2', { project: 'p', state: 'running' })
+
+  // Another person sees none of it, and can use the same names for their own.
+  expect(await as('authenticated', B, `select * from docs where collection in ('projects', 'plans', 'checks', 'updates')`)).toEqual([])
+  expect(await as('authenticated', B, `delete from docs where id = 'v1' returning id`)).toEqual([])
+  await add(B, 'plans', 'v1', { project: 'p', version: 1 })
+  await add(B, 'checks', 'c2', { project: 'p', state: 'running' })
+
+  // Plans can go once their project is gone, and with the account.
+  await as('authenticated', A, `delete from docs where collection = 'projects' and id = 'p'`)
+  expect(await as('authenticated', A, `delete from docs where id = 'v1' returning id`)).toHaveLength(1)
+  await add(B, 'projects', 'p', { name: 'P' })
+  await db.query('delete from auth.users where id = $1', [B])
+  expect((await db.query('select 1 from docs where user_id = $1', [B])).rows).toEqual([])
+})

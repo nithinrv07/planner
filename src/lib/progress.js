@@ -1,0 +1,140 @@
+// Progress, health and next steps of a project. Plain calculations, no AI.
+//
+// A project task is a document in `tasks` with these extra fields:
+//   project, milestone   ids. The project keeps `milestones: [{ id, name, due }]` in order
+//   date, due            the day it is planned for, and the day it has to be finished
+//   effort               hours
+//   status               not_started, in_progress, code_complete or verified
+//   code                 false for a PPT, a report and so on
+//   checklist            [{ t, kind: 'code' | 'test', found, path, commit, note }]
+//   after                ids of the tasks that have to be finished first
+//   blocked, blockedWhy, dropped (a date), source, override, overrideWhy
+import { list } from './calc.js'
+import { addDays, isDate } from './dates.js'
+
+export const GUESS = 2 // hours, when a task has no effort
+const UNPROVEN = 0.8 // the most that reading code alone can give
+const TINY = 1e-9 // absorbs the rounding of decimal numbers
+export const HEALTH = { on_track: 'On track', at_risk: 'At risk', behind: 'Behind' }
+
+export const isDropped = (t) => !!t.dropped
+export const projectTasks = (data, id) => list(data.tasks).filter((t) => t.project === id && !isDropped(t))
+export const statusOf = (t) => t.status || (t.done ? 'verified' : 'not_started')
+const isBuilt = (t) => ['code_complete', 'verified'].includes(statusOf(t))
+
+export const hasEffort = (t) => +t.effort > 0
+export const effortOf = (t) => (hasEffort(t) ? +t.effort : GUESS)
+
+// The last date of the project that is a deadline or submission.
+export const deadlineOf = (p) =>
+  (p.dates || []).filter((d) => /deadline|subm/i.test(d.label || '') && isDate(d.date)).map((d) => d.date).sort().at(-1) || ''
+
+export function taskProgress(t) {
+  const status = statusOf(t)
+  if (status === 'verified') return 1
+  if (status === 'code_complete') return UNPROVEN
+  if (status !== 'in_progress') return 0
+  if (t.code === false) return 0.5
+  const items = t.checklist || []
+  return items.length ? (UNPROVEN * items.filter((i) => i.found).length) / items.length : 0
+}
+
+// The status that a code task's checklist proves. `passed` says if the repo's own tests passed on that commit.
+export function statusFromChecklist(items = [], passed = false) {
+  const code = items.filter((i) => i.kind !== 'test')
+  const all = items.length > 0 && items.every((i) => i.found)
+  if (all && passed && code.length < items.length) return 'verified'
+  if (code.length && code.every((i) => i.found)) return 'code_complete'
+  return items.some((i) => i.found) ? 'in_progress' : 'not_started'
+}
+
+// 100 is shown only when everything is really finished.
+const percent = (x) => (x >= 1 ? 100 : Math.min(99, Math.round(x * 100)))
+
+function totals(tasks) {
+  const total = tasks.reduce((a, t) => a + effortOf(t), 0)
+  const earned = tasks.reduce((a, t) => a + effortOf(t) * taskProgress(t), 0)
+  const progress = tasks.length && tasks.every((t) => statusOf(t) === 'verified') ? 1 : total ? earned / total : 0
+  return { total, earned, progress, percent: percent(progress), left: Math.max(0, total - earned), estimated: tasks.some((t) => !hasEffort(t)) }
+}
+
+// `now` is today's date in India. A task with no due date of its own uses its milestone's.
+export function projectNumbers(project, allTasks, now) {
+  const tasks = allTasks.filter((t) => !isDropped(t))
+  const milestones = project.milestones || []
+  const sum = totals(tasks)
+  const dueOf = (t) => [t.due, milestones.find((m) => m.id === t.milestone)?.due].find(isDate)
+  const planned = tasks.filter((t) => dueOf(t) <= now).reduce((a, t) => a + effortOf(t), 0)
+  const score = planned ? sum.earned / planned : null
+  const deadline = deadlineOf(project)
+  let health = null // no tasks, so there is nothing to judge
+  if (tasks.length) {
+    if (deadline && deadline < now && sum.progress < 1) health = 'behind'
+    else if (score === null || score + TINY >= 0.9) health = 'on_track'
+    else health = score + TINY >= 0.7 ? 'at_risk' : 'behind'
+  }
+  return {
+    ...sum, score, health, deadline,
+    plannedPercent: percent(sum.total ? planned / sum.total : 0),
+    milestones: milestones.map((m) => ({ ...m, ...totals(tasks.filter((t) => t.milestone === m.id)) })),
+  }
+}
+
+/* ---------- order of work ---------- */
+
+// The ids of tasks that wait for each other in a circle, or null.
+export function findLoop(tasks) {
+  const byId = new Map(tasks.map((t) => [t.id, t]))
+  const state = new Map()
+  const path = []
+  const visit = (id) => {
+    if (state.get(id) === 'done' || !byId.has(id)) return null
+    if (state.get(id) === 'open') return path.slice(path.indexOf(id))
+    state.set(id, 'open')
+    path.push(id)
+    for (const next of byId.get(id).after || []) {
+      const loop = visit(next)
+      if (loop) return loop
+    }
+    path.pop()
+    state.set(id, 'done')
+    return null
+  }
+  for (const t of tasks) {
+    const loop = visit(t.id)
+    if (loop) return loop
+  }
+  return null
+}
+
+// The exact thing that is missing, not just the task's name.
+export function nextStep(t) {
+  const missing = (t.checklist || []).filter((i) => !i.found)
+  const item = missing.find((i) => i.kind !== 'test') || missing[0]
+  if (item) return item.t
+  return statusOf(t) === 'code_complete' ? `Test it and confirm it works: ${t.title}` : t.title
+}
+
+export function doNext(allTasks, now, count = 3) {
+  const tasks = allTasks.filter((t) => !isDropped(t))
+  const byId = new Map(tasks.map((t) => [t.id, t]))
+  const soon = addDays(now, 3)
+  // A task that was dropped or deleted holds nothing up.
+  const ready = (t) => (t.after || []).every((id) => !byId.has(id) || isBuilt(byId.get(id)))
+  return tasks
+    .filter((t) => statusOf(t) !== 'verified' && !t.blocked && ready(t))
+    .map((t) => ({
+      task: t,
+      step: nextStep(t),
+      urgent: isDate(t.due) && t.due <= soon ? t.due : '9999',
+      unblocks: tasks.filter((o) => (o.after || []).includes(t.id) && !isBuilt(o)).length,
+      progress: taskProgress(t),
+      effort: effortOf(t),
+    }))
+    .sort(
+      (a, b) =>
+        a.urgent.localeCompare(b.urgent) || b.unblocks - a.unblocks || b.progress - a.progress || a.effort - b.effort ||
+        a.task.title.localeCompare(b.task.title) || a.task.id.localeCompare(b.task.id),
+    )
+    .slice(0, count)
+}

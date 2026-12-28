@@ -2,7 +2,7 @@
 -- It is safe to run again.
 alter table public.docs drop constraint if exists docs_collection_check;
 alter table public.docs add constraint docs_collection_check
-  check (collection in ('tasks', 'projects', 'ideas', 'trips', 'spends', 'diary', 'settings', 'checkout', 'classes'));
+  check (collection in ('tasks', 'projects', 'ideas', 'trips', 'spends', 'diary', 'settings', 'checkout', 'classes', 'plans', 'checks', 'updates'));
 
 create table if not exists planner_private.calendar_links (
   user_id uuid primary key references auth.users (id) on delete cascade,

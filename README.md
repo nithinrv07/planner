@@ -41,6 +41,10 @@ Every hour the script sends new contest emails from your own email domain to `/a
 
 Run `supabase/calendar.sql`. Settings then gives each person a private calendar link (`/api/calendar`) to add to Google Calendar, whose Home screen widget shows it.
 
+## Project plans
+
+Run `supabase/projects.sql`. It adds plan versions, checks and updates for projects. The calculations are in `src/lib/progress.js`.
+
 ## Where things are
 
 | Path | What |
