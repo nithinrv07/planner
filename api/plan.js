@@ -13,10 +13,10 @@ Rules:
 - Use only what the plan says. Keep its own names and wording, in simple English.
 - Dates: only dates that are written in the plan, as YYYY-MM-DD. If the year is missing, use the next time that day comes. If a date is not written, leave it empty. Never work out or guess a date, and never invent a deadline.
 - effort: only hours that the plan gives for that task. Otherwise 0.
-- Tasks: small enough to finish in a few days, each with a clear result. Do not add work that the plan does not mention, and leave out things the plan says are for later or not wanted.
+- Tasks: small enough to finish in a few days, each with a clear result. Every piece of work in the plan must be there: go through it line by line and leave none out. Do not add work that the plan does not mention, but leave out things the plan says are for later or not wanted.
 - after: only when a task clearly cannot start before another one is finished. Never in a circle.
 - code: false for a presentation, report, design discussion, meeting or anything else that is not in a code repository.
-- checklist: 3 to 6 items for each code task, each something that can be seen in the code, such as "Add error handling for a wrong password". Use kind "test" for automated tests and "code" for the rest. Include a test item where it makes sense. For other tasks leave it empty.`
+- checklist: every code task needs at least 3 and at most 6 items. Split the work into its parts until there are 3. Each is something that can be seen in the code, such as "Add error handling for a wrong password". Use kind "test" for automated tests and "code" for the rest. Include a test item where it makes sense. For other tasks leave it empty.`
 
 export async function POST(request) {
   const fail = (error, status) => Response.json({ error }, { status })
@@ -30,6 +30,7 @@ export async function POST(request) {
   const text = typeof body?.text === 'string' ? body.text.trim() : ''
   if (text.length < 20) return fail('empty', 400)
   if (text.length > MAX_TEXT) return fail('too_long', 413)
+  let usable
   try {
     const answer = await askJson({
       system: instructions(indianDay(Date.now())),
@@ -37,7 +38,8 @@ export async function POST(request) {
       schema: PLAN_SCHEMA,
       signal: AbortSignal.timeout(TIME),
       check: (value, lastTry) => {
-        const { errors, thin } = readPlan(value, text)
+        const { plan, errors, thin } = readPlan(value, text)
+        if (!errors.length) usable = plan
         // Too few checklist items can be put right in the review, so that alone does not fail twice.
         return lastTry || !thin.length ? errors : [...errors, `these code tasks need 3 to 6 checklist items: ${thin.join(', ')}`]
       },
@@ -45,6 +47,8 @@ export async function POST(request) {
     return Response.json({ plan: readPlan(answer, text).plan })
   } catch (e) {
     if (!(e instanceof AiError)) throw e
+    // The second try failed, but the first answer only had short checklists.
+    if (usable) return Response.json({ plan: usable })
     return fail(e.code, STATUS[e.code])
   }
 }

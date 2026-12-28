@@ -67,9 +67,11 @@ test('secrets are hidden before a text is sent', () => {
   expect(s).toMatch(/Token refresh by 20 Jan/)
 })
 
+vi.mock('@supabase/supabase-js', () => ({ createClient: () => ({ auth: { getUser: async (t) => (t === 'good' ? { data: { user: { id: 'u' } } } : { data: {}, error: 'x' }) } }) }))
+
 /* The AI service is always a stand-in here. */
 const reply = (text, status = 200, finishReason = 'STOP') => new Response(JSON.stringify(status === 200 ? { candidates: [{ finishReason, content: { parts: [{ text }] } }] } : { error: { status: 'X' } }), { status })
-const run = (check = () => []) => askJson({ system: 's', text: 't', schema: {}, check })
+const run = (check = () => []) => askJson({ system: 's', text: 't', schema: {}, check, pause: 0 })
 beforeEach(() => {
   vi.stubEnv('AI_API_KEY', 'k')
   vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -96,6 +98,12 @@ test('AI: limits, outages and a missing key', async () => {
   const fetch = vi.fn().mockResolvedValueOnce(reply('', 429)).mockResolvedValueOnce(reply('{"b":2}'))
   vi.stubGlobal('fetch', fetch)
   expect(await run()).toEqual({ b: 2 })
+  fetch.mockReset().mockImplementation(async (url) => (/lite/.test(url) ? reply('{"b":') : reply('', 503)))
+  expect(await code(run())).toBe('invalid')
+  expect(fetch.mock.calls.map(([url]) => /lite/.test(url))).toEqual([false, true, true]) // the failed one is not asked again
+  vi.spyOn(AbortSignal, 'timeout').mockReturnValue(AbortSignal.abort())
+  fetch.mockReset().mockImplementation(async (url, { signal }) => (signal.aborted ? Promise.reject(signal.reason) : reply('{"c":3}')))
+  expect(await run()).toEqual({ c: 3 }) // a model that hangs is given up
   fetch.mockReset().mockImplementation(async () => reply('', 429))
   expect(await code(run())).toBe('limit')
   fetch.mockReset().mockRejectedValue(new TypeError('network'))
@@ -104,4 +112,20 @@ test('AI: limits, outages and a missing key', async () => {
   expect(await code(run())).toBe('no_key')
   vi.stubEnv('AI_API_KEY', '')
   expect(await code(run())).toBe('no_key')
+})
+
+test('the plan service: signed-in only, and a usable first answer survives a failed second try', async () => {
+  const { POST } = await import('../api/plan.js')
+  const call = (token, text) => POST(new Request('https://x/api/plan', { method: 'POST', headers: { authorization: `Bearer ${token}` }, body: JSON.stringify({ text }) }))
+  const thin = JSON.stringify(raw({ tasks: [task({ checklist: items.slice(1) })] }))
+  const fetch = vi.fn().mockResolvedValueOnce(reply(thin)).mockImplementation(async () => reply('', 403))
+  vi.stubGlobal('fetch', fetch)
+  expect((await call('bad', TEXT)).status).toBe(401)
+  expect((await call('good', 'short')).status).toBe(400)
+  expect((await call('good', 'x'.repeat(100001))).status).toBe(413)
+  expect(fetch).not.toHaveBeenCalled()
+  const r = await call('good', TEXT)
+  expect(r.status).toBe(200)
+  expect((await r.json()).plan.tasks[0].checklist).toHaveLength(2)
+  expect((await call('good', TEXT)).status).toBe(503)
 })

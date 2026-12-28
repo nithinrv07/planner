@@ -1,5 +1,7 @@
 // The only place that talks to an AI service. To change the service, replace `ask`.
-const MODELS = ['gemini-flash-latest', 'gemini-flash-lite-latest'] // the second is used when the first is busy or over its limit
+// Asked in this order when one is busy, slow or over its limit. The last one gets a second chance.
+const MODELS = ['gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-flash-lite-latest']
+const PATIENCE = 45e3 // how long a model may take before the next is asked
 const ADDRESS = 'https://generativelanguage.googleapis.com/v1beta/models'
 
 export class AiError extends Error {
@@ -18,21 +20,24 @@ export const hideSecrets = (text) =>
     .replace(/(\w+:\/\/[^\s:/@]+:)[^\s@/]+@/g, '$1[hidden]@')
     .replace(/((?:password|passwd|secret|token|api[_-]?key)["']?[ \t]*[:=][ \t]*["']?)[^\s"',]{6,}/gi, '$1[hidden]')
 
-async function ask({ system, text, schema, signal }) {
+// `models` loses each one that fails, so a retry does not wait for it again.
+async function ask({ system, text, schema, signal, models, pause }) {
   const key = process.env.AI_API_KEY
   if (!key) throw new AiError('no_key')
   let last = 'unavailable'
-  for (const model of MODELS) {
+  while (models.length) {
+    const model = models[0]
+    const limits = [signal, models.length > 1 && AbortSignal.timeout(PATIENCE)].filter(Boolean)
     let r
     try {
       r = await fetch(`${ADDRESS}/${model}:generateContent`, {
         method: 'POST',
-        signal,
+        signal: AbortSignal.any(limits),
         headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: system }] },
           contents: [{ role: 'user', parts: [{ text }] }],
-          generationConfig: { responseMimeType: 'application/json', responseJsonSchema: schema },
+          generationConfig: { responseMimeType: 'application/json', responseJsonSchema: schema, thinkingConfig: { thinkingLevel: 'LOW' } },
         }),
       })
       const body = await r.json()
@@ -48,6 +53,8 @@ async function ask({ system, text, schema, signal }) {
       console.error('ai failed', model, e.name)
       if (signal?.aborted) throw new AiError('unavailable')
     }
+    models.shift()
+    if (models[0] === model) await new Promise((done) => setTimeout(done, pause))
     last = r?.status === 429 ? 'limit' : 'unavailable'
   }
   throw new AiError(last)
@@ -55,11 +62,12 @@ async function ask({ system, text, schema, signal }) {
 
 // Asks for JSON and checks it. `check(value, isLastTry)` returns a list of faults.
 // A faulty answer is asked for once more, with the faults named.
-export async function askJson({ system, text, schema, check, signal }) {
+export async function askJson({ system, text, schema, check, signal, pause = 3000 }) {
   let faults = []
+  const models = [...MODELS]
   for (const lastTry of [false, true]) {
     const again = faults.length ? `\n\nYour previous answer was refused: ${faults.slice(0, 10).join('; ')}. Put that right.` : ''
-    const answer = await ask({ system: system + again, text, schema, signal })
+    const answer = await ask({ system: system + again, text, schema, signal, models, pause })
     let value
     try {
       value = JSON.parse(answer)
