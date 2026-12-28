@@ -2,7 +2,8 @@
 //
 // A project task is a document in `tasks` with these extra fields:
 //   project, milestone   ids. The project keeps `milestones: [{ id, name, due }]` in order
-//   date, due            the day it is planned for, and the day it has to be finished
+//   date, due            the day it is planned for (then it is in Today), and the day it has to be finished
+//   testing              true if it was put in Today to be tested, because it was built already
 //   effort               hours
 //   status               not_started, in_progress, code_complete or verified
 //   code                 false for a PPT, a report and so on
@@ -14,8 +15,8 @@
 //   override, overrideWhy  the day you corrected its status, and why. Checks leave that status alone
 //   okay                 questions you have answered: checklist texts, or FINISHED
 //   blocked, blockedWhy, dropped (a date), source
-import { list } from './calc.js'
 import { addDays, isDate } from './dates.js'
+import { list } from './list.js'
 
 export const GUESS = 2 // hours, when a task has no effort
 const UNPROVEN = 0.8 // the most that reading code alone can give
@@ -33,8 +34,9 @@ export const hasEffort = (t) => +t.effort > 0
 export const effortOf = (t) => (hasEffort(t) ? +t.effort : GUESS)
 
 // The last date of the project that is a deadline or submission.
+export const DEADLINE = /deadline|subm/i
 export const deadlineOf = (p) =>
-  (p.dates || []).filter((d) => /deadline|subm/i.test(d.label || '') && isDate(d.date)).map((d) => d.date).sort().at(-1) || ''
+  (p.dates || []).filter((d) => DEADLINE.test(d.label || '') && isDate(d.date)).map((d) => d.date).sort().at(-1) || ''
 
 export function taskProgress(t) {
   const status = statusOf(t)
@@ -68,6 +70,16 @@ function totals(tasks) {
 // A task with no due date of its own uses its milestone's.
 export const dueOf = (project, t) => [t.due, (project.milestones || []).find((m) => m.id === t.milestone)?.due].find(isDate)
 
+// What is still to finish by a date, without dates that say the same as another one.
+const hasDate = (project, day) => (project.dates || []).some((d) => d.date === day)
+export const openMilestones = (project, tasks) =>
+  (project.milestones || []).filter((m) => {
+    const mine = tasks.filter((t) => t.milestone === m.id)
+    return isDate(m.due) && !hasDate(project, m.due) && !(mine.length && mine.every((t) => statusOf(t) === 'verified'))
+  })
+export const openDues = (project, tasks) =>
+  tasks.filter((t) => isDate(t.due) && statusOf(t) !== 'verified' && !hasDate(project, t.due) && t.due !== dueOf(project, { milestone: t.milestone }))
+
 // "1.5 h", or "30 min" below an hour
 export const hours = (h) => (h > 0 && h < 1 ? `${Math.max(1, Math.round(h * 60))} min` : `${Math.round(h * 10) / 10} h`)
 
@@ -81,6 +93,27 @@ export const finishTask = (t, now) => (t.code === false ? confirmTask(now) : { .
 export const correctTask = (status, why, now) => ({ ...CLEAR, status, overrideWhy: why, override: now, okay: [], ...(status === 'verified' && { confirmed: now }) })
 // Back to what the checklist proves.
 export const unconfirmTask = (t) => ({ ...CLEAR, status: t.code === false ? 'in_progress' : statusFromChecklist(t.checklist) })
+
+// The values that a change replaces, for Undo
+export const undoOf = (t, fields) => ({ ...Object.fromEntries(Object.keys(fields).map((k) => [k, t[k] ?? ''])), status: statusOf(t) })
+
+/* ---------- a project task in Today ---------- */
+// It is the same task, so Today's tick is its status. Built is enough, unless it is there to be tested.
+export const isTicked = (t) => statusOf(t) === 'verified' || (!t.testing && isBuilt(t))
+export const inToday = (t, now) => isDate(t.date) && t.date <= now && !isTicked(t)
+export const planFor = (t, day) => ({ date: day, testing: statusOf(t) === 'code_complete', moves: 0 })
+export const LEAVE_TODAY = { date: '', testing: false, moves: 0 }
+export const todayText = (t) => (t.testing && isBuilt(t) ? `Test it: ${t.title}` : t.title)
+
+export function tickTask(t, now) {
+  if (!isTicked(t)) return { ...(t.testing && isBuilt(t) ? confirmTask(now) : { ...finishTask(t, now), testing: false }), blocked: false, blockedWhy: '' }
+  const yours = t.said || t.confirmed // taking back your own word. Against a check's word it is a correction
+  if (t.code === false) return { ...CLEAR, status: t.began ? 'in_progress' : 'not_started' }
+  const proved = statusFromChecklist(t.checklist)
+  if (t.testing) return yours ? { ...CLEAR, status: 'code_complete', said: isBuilt({ status: proved }) ? '' : now } : correctTask('code_complete', '', now)
+  if (!yours || isBuilt({ status: proved })) return correctTask('in_progress', '', now)
+  return { ...CLEAR, status: proved === 'not_started' && t.began ? 'in_progress' : proved }
+}
 
 // `now` is today's date in India.
 export function projectNumbers(project, allTasks, now) {

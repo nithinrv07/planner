@@ -6,20 +6,46 @@ import { QuickAdd } from '../components/QuickAdd.jsx'
 import { Button, CalendarLink, DaysLeft, Empty, Heading, Item, List, Tag, When } from '../components/ui.jsx'
 import { attention, classesOn, dropTask, events, isRepeating, isTaskDone, lastDay, list, money, rupees, studyPlan, tickPatch, todayTasks } from '../lib/calc.js'
 import { HOLIDAYS, TYPES } from '../lib/constants.js'
-import { addDays, daysBetween, fmtFull, fmtLong } from '../lib/dates.js'
+import { addDays, daysBetween, fmt, fmtFull, fmtLong } from '../lib/dates.js'
+import { LEAVE_TODAY, STATUS, dueOf, isBuilt, statusOf, tickTask, todayText, undoOf } from '../lib/progress.js'
 import { newId, useStore } from '../lib/store.jsx'
 
 const REPEAT = { daily: 'every day', weekdays: 'weekdays', weekly: 'every week' }
 
-function DayPanel() {
+// A project task that was missed can go to any later day. Its due date stays.
+function AnotherDay({ now, move }) {
+  const [day, setDay] = useState(null)
+  if (day === null) return <Button look="glass" onClick={() => setDay(addDays(now, 2))}>Another day</Button>
+  return (
+    <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); move(day) }}>
+      <input type="date" required min={addDays(now, 1)} className="field field-bright w-40" aria-label="Another day" value={day} onChange={(e) => setDay(e.target.value)} />
+      <Button look="glass" type="submit">Move</Button>
+    </form>
+  )
+}
+
+function DayPanel({ go }) {
   const { data, now, ready, save, patch, notify } = useStore()
   const { edit } = useDialog()
   const { rows, carried } = todayTasks(data, now)
   const done = rows.filter((t) => isTaskDone(t, now)).length
-  const tick = (t) => patch('tasks', t.id, tickPatch(t, now))
-  const snooze = async (t) => {
-    if (await patch('tasks', t.id, { date: addDays(now, 1), end: '', moves: (t.moves || 0) + 1 }))
-      notify('Moved to tomorrow', () => patch('tasks', t.id, { date: t.date, end: t.end || '', moves: t.moves || 0 }))
+  async function tick(t) {
+    if (!t.project) return patch('tasks', t.id, tickPatch(t, now))
+    const was = isTaskDone(t, now)
+    const fields = tickTask(t, now)
+    if ((await patch('tasks', t.id, fields)) && !was) notify(fields.status === 'verified' ? 'Done' : 'Built. It counts as 80% until it is tested', () => patch('tasks', t.id, undoOf(t, fields)))
+  }
+  const leave = async (t) => {
+    if (await patch('tasks', t.id, LEAVE_TODAY)) notify('Off Today. It stays in the project', () => patch('tasks', t.id, undoOf(t, LEAVE_TODAY)))
+  }
+  const about = (t) => [data.projects[t.project].name, STATUS[statusOf(t)], t.blocked && !isBuilt(t) && 'blocked'].filter(Boolean).join(', ')
+  const dueText = (t) => {
+    const due = dueOf(data.projects[t.project], t)
+    return due ? `. Due ${fmt(due)}` : ''
+  }
+  const move = async (t, day) => {
+    if (await patch('tasks', t.id, { date: day, end: '', moves: (t.moves || 0) + 1 }))
+      notify(day === addDays(now, 1) ? 'Moved to tomorrow' : `Moved to ${fmtFull(day)}`, () => patch('tasks', t.id, { date: t.date, end: t.end || '', moves: t.moves || 0 }))
   }
   const drop = async (t) => {
     if (await patch('tasks', t.id, dropTask(now))) notify('Moved to the archive', () => patch('tasks', t.id, { done: false, droppedOn: '' }))
@@ -41,15 +67,23 @@ function DayPanel() {
               {carried.map((t) => (
                 <Item key={t.id} className="flex-wrap">
                   <div className="min-w-40 flex-1">
-                    <strong className="font-semibold wrap-anywhere">{t.title}</strong>
+                    <strong className="font-semibold wrap-anywhere">{todayText(t)}</strong>
+                    {t.project && <p className="text-sm wrap-anywhere text-[#4d3c08]">{about(t)}{dueText(t)}</p>}
                     <p className="text-sm text-[#4d3c08]">
                       {(t.moves || 0) >= 3 ? `Moved ${t.moves} times. Still want to do it?` : `From ${fmtFull(t.date)}`}
                     </p>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <Button look="glass" onClick={() => tick(t)}>Done</Button>
-                    <Button look="glass" onClick={() => snooze(t)}>Tomorrow</Button>
-                    <Button look="glass" onClick={() => drop(t)}>Drop</Button>
+                    <Button look="glass" onClick={() => move(t, addDays(now, 1))}>Tomorrow</Button>
+                    {t.project ? (
+                      <>
+                        <AnotherDay now={now} move={(day) => move(t, day)} />
+                        <Button look="glass" onClick={() => leave(t)}>Not now</Button>
+                      </>
+                    ) : (
+                      <Button look="glass" onClick={() => drop(t)}>Drop</Button>
+                    )}
                   </div>
                 </Item>
               ))}
@@ -60,7 +94,7 @@ function DayPanel() {
           <List className="mt-3 divide-on/20 border-on/20">
             {rows.map((t) => {
               const isDone = isTaskDone(t, now)
-              const detail = [t.end > t.date && !isRepeating(t) && `until ${fmtFull(t.end)}`, t.time, isRepeating(t) && REPEAT[t.repeat]].filter(Boolean).join(', ')
+              const detail = t.project ? about(t) : [t.end > t.date && !isRepeating(t) && `until ${fmtFull(t.end)}`, t.time, isRepeating(t) && REPEAT[t.repeat]].filter(Boolean).join(', ')
               return (
                 <Item key={t.id}>
                   <label className="flex min-h-11 flex-1 cursor-pointer items-center gap-3">
@@ -71,10 +105,10 @@ function DayPanel() {
                       className="grid size-7.5 shrink-0 appearance-none place-items-center rounded-full border-[2.5px] border-on bg-white checked:bg-on checked:after:h-1.5 checked:after:w-3 checked:after:translate-x-px checked:after:-translate-y-px checked:after:-rotate-45 checked:after:border-b-3 checked:after:border-l-3 checked:after:border-white"
                     />
                     <span className={`wrap-anywhere ${isDone ? 'line-through opacity-65' : ''}`}>
-                      {t.title} {detail && <span className="text-sm text-[#4d3c08]">{detail}</span>}
+                      {todayText(t)} {detail && <span className={`text-sm text-[#4d3c08] ${t.project ? 'block' : ''}`}>{detail}</span>}
                     </span>
                   </label>
-                  <Button look="glass" onClick={() => edit('task', t.id)} aria-label={`Edit ${t.title}`}>Edit</Button>
+                  {t.project ? <Button look="glass" onClick={() => go(`plan/${t.project}/${t.id}`)} aria-label={`Open ${t.title}`}>Open</Button> : <Button look="glass" onClick={() => edit('task', t.id)} aria-label={`Edit ${t.title}`}>Edit</Button>}
                 </Item>
               )
             })}
@@ -111,7 +145,7 @@ export default function Today({ go }) {
   return (
     <div className="grid gap-8">
       <div className="grid gap-3.5 md:grid-cols-[1.5fr_1fr]">
-        <DayPanel />
+        <DayPanel go={go} />
         <div className="grid grid-cols-2 gap-3.5 md:grid-cols-1 md:grid-rows-2">
           <BigCard tone={next?.type || 'hack'} title="Next up" big={next ? (days ? `${days} day${days > 1 ? 's' : ''}` : 'Today') : 'Clear'} onClick={() => go('calendar')}>
             {next ? next.title : ready ? 'No deadlines saved' : 'Loading'}
@@ -134,7 +168,7 @@ export default function Today({ go }) {
                     <When event={e} />
                     <CalendarLink event={e} />
                   </div>
-                  <Button onClick={() => edit(e.kind, e.id)} aria-label={`Edit ${e.title}`}>Edit</Button>
+                  {e.page ? <Button onClick={() => go(e.page)} aria-label={`Open ${e.title}`}>Open</Button> : <Button onClick={() => edit(e.kind, e.id)} aria-label={`Edit ${e.title}`}>Edit</Button>}
                 </Item>
               ))}
             </List>

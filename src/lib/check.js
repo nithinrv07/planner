@@ -1,6 +1,6 @@
 // What the page needs to show a check. The work itself is in api/check.js.
-import { list } from './calc.js'
 import { daysBetween, isDate } from './dates.js'
+import { list } from './list.js'
 import { isBuilt, waitsFor } from './progress.js'
 import { indianDay } from './reminders.js'
 

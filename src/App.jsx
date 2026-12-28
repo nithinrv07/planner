@@ -50,7 +50,7 @@ const StudyButton = ({ className, ...p }) => (
 function Planner() {
   const [tab, setTab] = useState(tabFromUrl)
   const { pick } = useDialog()
-  const [view, itemId] = tab.split('/')
+  const [view, itemId, part] = tab.split('/')
   const View = VIEWS[view]
   const current = view === 'plan' ? 'projects' : view
   useEffect(() => {
@@ -65,10 +65,11 @@ function Planner() {
     }
   }, [])
   const go = (t, part) => {
+    const finds = t.split('/').length > 2 // that page moves to the part itself
     location.hash = t
     setTab(t)
     // Wait for the new page before looking for a part of it
-    requestAnimationFrame(() => (part ? document.getElementById(part)?.scrollIntoView() : scrollTo(0, 0)))
+    requestAnimationFrame(() => (part ? document.getElementById(part)?.scrollIntoView() : finds || scrollTo(0, 0)))
   }
 
   return (
@@ -96,7 +97,7 @@ function Planner() {
           <StudyButton className="flex" aria-current={tab === 'study' ? 'page' : undefined} onClick={() => go('study')} />
           <SettingsButton className="flex" aria-current={tab === 'settings' ? 'page' : undefined} onClick={() => go('settings')} />
         </div>
-        <View key={tab} go={go} id={itemId} />
+        <View key={tab} go={go} id={itemId} part={part} />
       </main>
       <button
         onClick={pick}

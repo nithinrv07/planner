@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
-import { list } from '../lib/calc.js'
+import { clashNotes, clashes, events, isActive, list } from '../lib/calc.js'
 import { checksOf, proofLink, questions } from '../lib/check.js'
 import { statusesFor } from '../lib/constants.js'
 import { daysBetween, fmt, isDate, relative } from '../lib/dates.js'
 import { plansOf } from '../lib/plan.js'
-import { HEALTH, STATUS, confirmTask, correctTask, doNext, dueOf, hasEffort, hours, projectNumbers, projectTasks, startTask, statusOf, taskProgress, unconfirmTask, waitsFor, effortOf } from '../lib/progress.js'
+import { HEALTH, LEAVE_TODAY, STATUS, confirmTask, correctTask, doNext, dueOf, hasEffort, hours, inToday, isTicked, planFor, projectNumbers, projectTasks, startTask, statusOf, taskProgress, unconfirmTask, undoOf, waitsFor, effortOf } from '../lib/progress.js'
 import { newId, useStore } from '../lib/store.jsx'
 import { updateDocs } from '../lib/update.js'
 import { CheckPanel } from './CheckPanel.jsx'
@@ -85,6 +85,21 @@ function Correct({ task: t, plan, tasks, change, close }) {
   )
 }
 
+// Puts the task itself in Today. There is no copy, so its status is the same in both places.
+function TodayButton({ task: t, project }) {
+  const { now, patch, notify } = useStore()
+  const [busy, setBusy] = useState(false)
+  if (statusOf(t) === 'verified' || !isActive(project)) return null
+  const on = inToday(t, now)
+  async function toggle() {
+    const fields = on ? LEAVE_TODAY : planFor(t, now)
+    setBusy(true)
+    if (await patch('tasks', t.id, fields)) notify(on ? 'Off Today' : 'Added to Today', () => patch('tasks', t.id, undoOf(t, fields)))
+    setBusy(false)
+  }
+  return <Button look={on ? 'dark' : 'soft'} disabled={busy} aria-pressed={on} aria-label={`${on ? 'In Today' : '+ Today'}: ${t.title}`} onClick={toggle}>{on ? 'In Today' : '+ Today'}</Button>
+}
+
 function Task({ task: t, project, tasks, plan, open, setOpen }) {
   const { now, patch, notify } = useStore()
   const [busy, setBusy] = useState(false)
@@ -95,11 +110,10 @@ function Task({ task: t, project, tasks, plan, open, setOpen }) {
   const waits = waitsFor(t, tasks)
   const items = t.checklist || []
   async function change(fields, text) {
-    const before = Object.fromEntries(Object.keys(fields).map((k) => [k, t[k] ?? '']))
     setBusy(true)
     const ok = await patch('tasks', t.id, fields)
     setBusy(false)
-    if (ok) notify(text, () => patch('tasks', t.id, { ...before, status }))
+    if (ok) notify(text, () => patch('tasks', t.id, undoOf(t, fields)))
     return ok
   }
   return (
@@ -112,6 +126,7 @@ function Task({ task: t, project, tasks, plan, open, setOpen }) {
           {due && <span>Due {fmt(due)}</span>}
           {due && due < now && status !== 'verified' && <Tag tone="trip">Overdue</Tag>}
           {t.blocked && <Tag tone="daily">Blocked</Tag>}
+          {t.date > now && !isTicked(t) && <span>Planned for {fmt(t.date)}</span>}
         </span>
       </summary>
       {open && (
@@ -144,6 +159,7 @@ function Task({ task: t, project, tasks, plan, open, setOpen }) {
               <Button look="dark" disabled={busy} onClick={() => change(confirmTask(now), 'Marked as done')}>{code ? 'I tested it, it works' : 'Mark as done'}</Button>
             )}
             {!code && status === 'not_started' && <Button disabled={busy} onClick={() => change(startTask(now), 'Marked as started')}>I started this</Button>}
+            <TodayButton task={t} project={project} />
             {!correcting && <Button disabled={busy} onClick={() => setCorrecting(true)}>Correct this</Button>}
             {code && t.override && !correcting && <Button disabled={busy} onClick={() => change(unconfirmTask(t), 'The next check decides')}>Let checks decide again</Button>}
           </div>
@@ -156,11 +172,11 @@ function Task({ task: t, project, tasks, plan, open, setOpen }) {
 
 const TABS = { tasks: 'Tasks', progress: 'Progress', updates: 'Updates', plan: 'Plan' }
 
-export function ProjectPage({ project, plan }) {
+export function ProjectPage({ project, plan, taskId }) {
   const { data, now, patch, notify } = useStore()
   const { edit } = useDialog()
-  const [open, setOpen] = useState({})
-  const [target, setTarget] = useState(null)
+  const [open, setOpen] = useState(taskId ? { [taskId]: true } : {})
+  const [target, setTarget] = useState(taskId ? { id: taskId } : null)
   const [tab, setTab] = useState('tasks')
   const [news, setNews] = useState(0)
   const [draft, setDraft] = useState({ words: '', changes: null, picked: [] })
@@ -170,6 +186,7 @@ export function ProjectPage({ project, plan }) {
   const checks = checksOf(data, project.id)
   const updates = list(data.updates).filter((u) => u.project === project.id)
   const plans = plansOf(data, project.id)
+  const tight = clashNotes(clashes(events(data, now), now), (e) => e.kind === 'project' && e.id === project.id && e.date === n.deadline)
   const asks = questions({ project, tasks, check: checks.find((c) => c.state === 'done'), updates, plans, now, news, finished: n.percent === 100 })
   const known = new Set(n.milestones.map((m) => m.id))
   const groups = [
@@ -207,6 +224,7 @@ export function ProjectPage({ project, plan }) {
           <p>{n.deadline ? <><strong className="font-semibold">Due {fmt(n.deadline)}</strong> <span className="text-mute">{relative(daysBetween(now, n.deadline))}</span></> : 'No deadline. Add one to be warned when you fall behind.'}</p>
           {!n.deadline && <Button look="card" onClick={() => edit('project', project.id)}>Add a deadline</Button>}
         </div>
+        {tight.length > 0 && <ul className="grid gap-1.5">{tight.map((x) => <li key={x} className="wrap-anywhere"><Tag tone="hack">Clash</Tag> {x}</li>)}</ul>}
         <CheckPanel project={project} news={news} setNews={setNews} />
       </section>
       {asks.length > 0 && (
@@ -235,12 +253,15 @@ export function ProjectPage({ project, plan }) {
           {next.length ? (
             <List>
               {next.map(({ task, step }) => (
-                <Item key={task.id}>
-                  <div className="min-w-0 flex-1 wrap-anywhere">
+                <Item key={task.id} className="flex-wrap">
+                  <div className="min-w-55 flex-1 wrap-anywhere">
                     <p className="font-semibold">{step}</p>
                     <p className="text-sm text-mute">{step !== task.title && `${task.title}, `}{hours(effortOf(task) * (1 - taskProgress(task)))} left{!hasEffort(task) && ', estimated'}</p>
                   </div>
-                  <Button onClick={() => show(task.id)} aria-label={`Open ${task.title}`}>Open</Button>
+                  <div className="flex gap-2">
+                    <TodayButton task={task} project={project} />
+                    <Button onClick={() => show(task.id)} aria-label={`Open ${task.title}`}>Open</Button>
+                  </div>
                 </Item>
               ))}
             </List>

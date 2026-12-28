@@ -295,7 +295,7 @@ function NewPlan({ project, go, busy, setBusy }) {
   return <Review state={state} update={update} project={project} back={() => update({ draft: null })} done={done} busy={busy} setBusy={setBusy} />
 }
 
-export default function Plan({ id, go }) {
+export default function Plan({ id, go, part }) {
   const { data, ready } = useStore()
   // A save shows in `data` before the server confirms it, so the review stays up until then.
   const [busy, setBusy] = useState(false)
@@ -308,7 +308,7 @@ export default function Plan({ id, go }) {
         <h1 className="text-[34px] wrap-anywhere">{project ? project.name : id ? 'Plan' : 'New project from a plan'}</h1>
         {project && <div className="mt-3"><ProjectActions p={project} /></div>}
       </div>
-      {!ready || (id && !project) ? <Empty ready={ready}>This project is not here any more.</Empty> : plan && !busy ? <ProjectPage project={project} plan={plan} /> : <NewPlan project={project} go={go} busy={busy} setBusy={setBusy} />}
+      {!ready || (id && !project) ? <Empty ready={ready}>This project is not here any more.</Empty> : plan && !busy ? <ProjectPage project={project} plan={plan} taskId={part} /> : <NewPlan project={project} go={go} busy={busy} setBusy={setBusy} />}
     </div>
   )
 }

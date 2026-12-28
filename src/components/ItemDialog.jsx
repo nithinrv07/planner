@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
-import { clashes, events, hasSubmissionDate, list } from '../lib/calc.js'
+import { clashNotes, clashes, events, hasSubmissionDate, list } from '../lib/calc.js'
 import { CATEGORIES, DAYS, KINDS, RESULTS, TICKET, statusesFor } from '../lib/constants.js'
 import { newId, useStore } from '../lib/store.jsx'
 import { Button, Options } from './ui.jsx'
@@ -219,8 +219,8 @@ function ItemForm({ kind, id, preset, message, ideaId, close }) {
 
     const after = { ...data, [form.c]: { ...data[form.c], [newDocId]: doc } }
     const mine = (x) => x.kind === base && x.id === newDocId
-    const clash = clashes(events(after, now), now).find((c) => mine(c.a) || mine(c.b))
-    notify(clash ? `Saved. It clashes with ${(mine(clash.a) ? clash.b : clash.a).title}` : 'Saved')
+    const [clash] = clashNotes(clashes(events(after, now), now), mine)
+    notify(clash ? `Saved. Watch out: ${clash[0].toLowerCase()}${clash.slice(1)}` : 'Saved')
     close()
   }
 

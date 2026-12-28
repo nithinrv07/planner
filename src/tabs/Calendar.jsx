@@ -9,7 +9,7 @@ import { useSwipe } from '../lib/swipe.js'
 
 const WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
-function DayDetail({ day, items }) {
+function DayDetail({ day, items, go }) {
   const { data } = useStore()
   const { edit, add } = useDialog()
   const spent = list(data.spends).filter((s) => s.date === day && s.kind === 'out').reduce((a, s) => a + (+s.amount || 0), 0)
@@ -27,7 +27,7 @@ function DayDetail({ day, items }) {
                 <p className="font-semibold wrap-anywhere">{e.title}</p>
                 <CalendarLink event={e} />
               </div>
-              <Button onClick={() => edit(e.kind, e.id)} aria-label={`Edit ${e.title}`}>Edit</Button>
+              {e.page ? <Button onClick={() => go(e.page)} aria-label={`Open ${e.title}`}>Open</Button> : <Button onClick={() => edit(e.kind, e.id)} aria-label={`Edit ${e.title}`}>Edit</Button>}
             </Item>
           ))}
         </List>
@@ -95,7 +95,7 @@ function Trips() {
   )
 }
 
-export default function Calendar() {
+export default function Calendar({ go }) {
   const { data, now } = useStore()
   const [picked, setPicked] = useState(null)
   const [shown, setShown] = useState(() => Object.keys(TYPES))
@@ -152,7 +152,7 @@ export default function Calendar() {
           </div>
           <p className="mt-2.5 text-sm text-mute">Tinted days are Tamil Nadu government holidays. Check them against your college calendar.</p>
         </section>
-        <DayDetail day={day} items={eventsOn(evs, day)} />
+        <DayDetail day={day} items={eventsOn(evs, day)} go={go} />
       </div>
       <Trips />
     </div>
