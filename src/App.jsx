@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { DialogProvider, useDialog } from './components/ItemDialog.jsx'
 import { SignIn } from './components/SignIn.jsx'
+import { UpdatePopup } from './components/UpdatePopup.jsx'
 import { Welcome } from './components/Welcome.jsx'
 import { localBackend, supabase, supabaseBackend } from './lib/backend.js'
-import { watchVersion } from './lib/newVersion.js'
 import { StoreProvider } from './lib/store.jsx'
 import Calendar from './tabs/Calendar.jsx'
 import CheckOut from './tabs/CheckOut.jsx'
@@ -122,25 +122,10 @@ function useUserId() {
   return id
 }
 
-function NewVersion() {
-  const [ready, setReady] = useState(false)
-  useEffect(() => watchVersion(() => setReady(true)), [])
-  return (
-    <div role="status">
-      {ready && (
-        <p className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 bg-daily px-4 py-2 font-semibold text-on">
-          A new version of the planner is ready.
-          <button className="min-h-11 rounded-full bg-on px-4 text-white" onClick={() => location.reload()}>Update now</button>
-        </p>
-      )}
-    </div>
-  )
-}
-
 export default function App() {
   return (
     <>
-      <NewVersion />
+      <UpdatePopup />
       <Account />
     </>
   )

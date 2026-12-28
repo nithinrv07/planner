@@ -94,6 +94,10 @@ export const correctTask = (status, why, now) => ({ ...CLEAR, status, overrideWh
 // Back to what the checklist proves.
 export const unconfirmTask = (t) => ({ ...CLEAR, status: t.code === false ? 'in_progress' : statusFromChecklist(t.checklist) })
 
+// Your word that a whole milestone works: every task in it that is still open is confirmed by you.
+export const openIn = (tasks, milestone) => tasks.filter((t) => t.milestone === milestone && !isDropped(t) && statusOf(t) !== 'verified')
+export const finishAll = (tasks, now) => tasks.map(({ id, ...t }) => ({ c: 'tasks', id, data: { ...t, ...confirmTask(now), testing: false, blocked: false, blockedWhy: '' } }))
+
 // The values that a change replaces, for Undo
 export const undoOf = (t, fields) => ({ ...Object.fromEntries(Object.keys(fields).map((k) => [k, t[k] ?? ''])), status: statusOf(t) })
 

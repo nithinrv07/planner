@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { applyResults } from '../server/check.js'
 import { calendarFeed } from '../server/calendar.js'
 import { attention, clashNotes, clashes, events, todayTasks } from '../src/lib/calc.js'
-import { inToday, isTicked, planFor, projectNumbers, statusOf, taskProgress, tickTask, todayText, undoOf } from '../src/lib/progress.js'
+import { finishAll, inToday, openIn, isTicked, planFor, projectNumbers, statusOf, taskProgress, tickTask, todayText, undoOf } from '../src/lib/progress.js'
 import { morningText, reminders } from '../src/lib/reminders.js'
 
 const NOW = '2027-01-04'
@@ -46,6 +46,13 @@ test('a built task is put in Today to be tested, and only testing it ticks it', 
   const tested = { ...planned, ...tickTask(planned, NOW) }
   expect(tested).toMatchObject({ status: 'verified', confirmed: NOW })
   expect({ ...tested, ...tickTask(tested, NOW) }).toMatchObject({ status: 'code_complete', confirmed: '' })
+})
+test('Done on a milestone confirms its open tasks only, and a check does not take that back', () => {
+  const tasks = [task({ id: 'a', milestone: 'm', status: 'code_complete', testing: true, date: NOW }), task({ id: 'b', milestone: 'm', blocked: true, blockedWhy: 'x' }), task({ id: 'c', milestone: 'm', status: 'verified', confirmed: '2027-01-01' }), task({ id: 'd', milestone: 'n' }), task({ id: 'e', milestone: 'm', dropped: NOW })]
+  const saved = finishAll(openIn(tasks, 'm'), NOW)
+  expect(saved.map((x) => [x.c, x.id, x.data.status, x.data.confirmed, x.data.blocked, x.data.date, 'id' in x.data])).toEqual([['tasks', 'a', 'verified', NOW, false, NOW, false], ['tasks', 'b', 'verified', NOW, false, '', false]])
+  const { tasks: after } = applyResults([{ id: 'b', ...saved[1].data }], { b: { 'item 1': { found: false }, 'item 2': { found: false } } }, { sha: 'c', passed: false })
+  expect(taskProgress(after[0])).toBe(1)
 })
 test('the next check ticks it in Today, or keeps your tick and asks', () => {
   const run = (t, ...found) => applyResults([{ ...t, id: 't' }], { t: Object.fromEntries(found.map((f, i) => [`item ${i + 1}`, { found: f, path: 'a.js' }])) }, { sha: 'c', passed: false })

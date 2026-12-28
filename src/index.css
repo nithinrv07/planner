@@ -70,6 +70,8 @@
   .slide-1 { animation: slide .22s ease-out; --from: 40px; }
   .slide--1 { animation: slide .22s ease-out; --from: -40px; }
   @keyframes slide { from { opacity: 0; transform: translateX(var(--from)); } }
+  @keyframes popup { from { opacity: 0; transform: translateY(-20px) scale(.97); } }
+  .popup { animation: popup .3s cubic-bezier(.2,.8,.2,1); }
   @keyframes welcome-open { from { clip-path: circle(0 at 50% 45%); } to { clip-path: circle(125% at 50% 45%); } }
   @keyframes welcome-rise { from { opacity: 0; transform: translateY(26px); } }
   /* A tone sets the section colour (--c) and the text colour that is readable on it (--t). */

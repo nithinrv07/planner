@@ -57,9 +57,11 @@ GitHub runs the tests after every push (`.github/workflows/tests.yml`). The Chec
 
 **Updates** (`api/update.js`, `src/lib/update.js`) turns a written update into proposed changes. Only the ones you tick are saved. Adding or dropping a task makes a new version of the plan, and the original never changes. A status you correct yourself is never overwritten by a check, which can only ask about it.
 
+**Done** beside a milestone confirms all its open tasks at once, as if you had pressed "I tested it, it works" on each. A later check may ask about them, but never changes them.
+
 **+ Today** plans a project task for today (`date` on the same task, no copy). A tick in Today is the task's status: code counts as built (80%) until it is tested or a check confirms it. Milestones and due tasks are in the calendar and in the alerts, and a project deadline on the day of an exam or hackathon, or the day before, gives a warning.
 
-An open page switches to a new version by itself if nobody has touched it yet, and offers "Update now" otherwise (`src/lib/newVersion.js`).
+An open page switches to a new version by itself if nobody has touched it yet, and shows a popup with "Update now" otherwise (`src/lib/newVersion.js`). After an update a popup lists what is new. Add an entry with the next `id` to `src/news.json` for every change that people will notice.
 
 ## Where things are
 

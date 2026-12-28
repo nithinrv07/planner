@@ -4,7 +4,7 @@ import { checksOf, proofLink, questions } from '../lib/check.js'
 import { statusesFor } from '../lib/constants.js'
 import { daysBetween, fmt, isDate, relative } from '../lib/dates.js'
 import { plansOf } from '../lib/plan.js'
-import { HEALTH, LEAVE_TODAY, STATUS, confirmTask, correctTask, doNext, dueOf, hasEffort, hours, inToday, isTicked, planFor, projectNumbers, projectTasks, startTask, statusOf, taskProgress, unconfirmTask, undoOf, waitsFor, effortOf } from '../lib/progress.js'
+import { HEALTH, LEAVE_TODAY, finishAll, openIn, STATUS, confirmTask, correctTask, doNext, dueOf, hasEffort, hours, inToday, isTicked, planFor, projectNumbers, projectTasks, startTask, statusOf, taskProgress, unconfirmTask, undoOf, waitsFor, effortOf } from '../lib/progress.js'
 import { newId, useStore } from '../lib/store.jsx'
 import { updateDocs } from '../lib/update.js'
 import { CheckPanel } from './CheckPanel.jsx'
@@ -98,6 +98,21 @@ function TodayButton({ task: t, project }) {
     setBusy(false)
   }
   return <Button look={on ? 'dark' : 'soft'} disabled={busy} aria-pressed={on} aria-label={`${on ? 'In Today' : '+ Today'}: ${t.title}`} onClick={toggle}>{on ? 'In Today' : '+ Today'}</Button>
+}
+
+// Finishes all open tasks of a milestone in one go. They are saved together, or not at all.
+function MilestoneDone({ milestone: m, tasks }) {
+  const { now, saveMany, notify } = useStore()
+  const [busy, setBusy] = useState(false)
+  const open = openIn(tasks, m.id)
+  if (!open.length) return null
+  async function finish() {
+    setBusy(true)
+    const before = open.map(({ id, ...data }) => ({ c: 'tasks', id, data }))
+    if (await saveMany(finishAll(open, now))) notify(`${open.length} task${open.length === 1 ? '' : 's'} marked as done`, () => saveMany(before))
+    setBusy(false)
+  }
+  return <Button disabled={busy} aria-label={`Done: ${m.name}`} onClick={finish}>Done</Button>
 }
 
 function Task({ task: t, project, tasks, plan, open, setOpen }) {
@@ -274,12 +289,15 @@ export function ProjectPage({ project, plan, taskId }) {
             <Heading title="Milestones" />
             <ul className="grid gap-3.5">
               {n.milestones.map((m) => (
-                <li key={m.id} className="grid gap-1.5">
-                  <div className="flex items-baseline justify-between gap-3">
-                    <span className="min-w-0 font-semibold wrap-anywhere">{m.name}</span>
-                    <span className="shrink-0 text-sm">{isDate(m.due) && <span className="text-mute">Due {fmt(m.due)}, </span>}{m.percent}%</span>
+                <li key={m.id} className="flex items-center gap-3">
+                  <div className="grid min-w-0 flex-1 gap-1.5">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <span className="min-w-0 font-semibold wrap-anywhere">{m.name}</span>
+                      <span className="shrink-0 text-sm">{isDate(m.due) && <span className="text-mute">Due {fmt(m.due)}, </span>}{m.percent}%</span>
+                    </div>
+                    <Bar percent={m.percent} />
                   </div>
-                  <Bar percent={m.percent} />
+                  <MilestoneDone milestone={m} tasks={tasks} />
                 </li>
               ))}
             </ul>

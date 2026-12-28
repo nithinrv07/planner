@@ -16,6 +16,7 @@ export function watchVersion(tell) {
   sw.addEventListener('controllerchange', changed)
   addEventListener('pointerdown', touch, true)
   addEventListener('keydown', touch, true)
+  addEventListener('input', touch, true) // voice typing and autofill press no keys
   document.addEventListener('visibilitychange', look)
   const timer = setInterval(look, 30 * 60e3)
   sw.register('/sw.js').then((r) => (reg = r), () => {})
@@ -23,6 +24,7 @@ export function watchVersion(tell) {
     sw.removeEventListener('controllerchange', changed)
     removeEventListener('pointerdown', touch, true)
     removeEventListener('keydown', touch, true)
+    removeEventListener('input', touch, true)
     document.removeEventListener('visibilitychange', look)
     clearInterval(timer)
   }
