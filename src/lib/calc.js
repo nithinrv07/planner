@@ -1,7 +1,7 @@
 // Pure calculations. `data` is { tasks, projects, ideas, trips, spends, diary, settings },
 // each a map of id -> document. `now` is today's date string.
 import { addDays, daysBetween, daysInMonth, fmt, fmtFull, isDate, toDate } from './dates.js'
-import { BOOKING_DAYS, CATEGORY_WORDS, KINDS, TICKET, statusesFor } from './constants.js'
+import { BOOKING_DAYS, CATEGORY_WORDS, HOLIDAYS, KINDS, RESULTS, TICKET, statusesFor } from './constants.js'
 
 export const list = (map) => Object.entries(map || {}).map(([id, v]) => ({ ...v, id }))
 const num = (x) => +x || 0
@@ -256,6 +256,63 @@ export const checkoutProject = (x, now) => ({
   ].filter((d) => isDate(d.date)),
   notes: [x.about, x.prize && `Prize: ${x.prize}`, x.team && `Team size: ${x.team}`, x.by && `Organiser: ${x.by}`, x.mode && `Mode: ${x.mode}`].filter(Boolean).join('\n'),
 })
+
+/* ---------- timetable ---------- */
+const minutes = (t) => +t.slice(0, 2) * 60 + +t.slice(3, 5)
+export const classesFor = (data, weekday) => list(data.classes).filter((c) => +c.day === +weekday).sort((a, b) => a.start.localeCompare(b.start))
+
+// Classes on a date, with the free time of half an hour or more after each one.
+export function classesOn(data, day) {
+  const until = data.settings?.timetable?.until
+  if (HOLIDAYS[day] || (isDate(until) && day > until)) return []
+  const all = classesFor(data, toDate(day).getDay())
+  return all.map((c, i) => {
+    const free = all[i + 1] ? minutes(all[i + 1].start) - minutes(c.end) : 0
+    return { ...c, free: free >= 30 ? free : 0 }
+  })
+}
+export const duration = (m) => [m >= 60 && `${Math.floor(m / 60)} h`, m % 60 && `${m % 60} min`].filter(Boolean).join(' ')
+
+/* ---------- study plan ---------- */
+const EXAM = /exam|assessment|theory|practical|test|viva|quiz|\bia\b/i
+export const exams = (data, now) =>
+  list(data.tasks)
+    .filter((t) => t.type === 'academic' && !t.done && !isRepeating(t) && isDate(t.date) && t.date >= now && (t.units?.length || EXAM.test(t.title)))
+    .sort((a, b) => a.date.localeCompare(b.date))
+
+// Spreads the units that are left over the days before each exam, nearest exam first.
+// It works out one steady pace that finishes every exam's units in time, so a missed day
+// makes the next days a little fuller. Units ticked today still count as today's.
+export function studyPlan(data, now) {
+  const units = exams(data, now).flatMap((e) =>
+    (e.units || []).map((u, i) => ({ exam: e, i, t: u.t, done: u.d === now, skip: u.d && u.d !== now, days: Math.max(1, daysBetween(now, e.date)) })),
+  )
+  const left = units.filter((u) => !u.skip).sort((a, b) => b.done - a.done)
+  let pace = [1, Infinity] // units, days
+  left.forEach((u, k) => {
+    if (!u.done && (k + 1) * pace[1] > pace[0] * u.days) pace = [k + 1, u.days]
+  })
+  const plan = new Map()
+  left.forEach((u, k) => {
+    const n = u.done || pace[1] === Infinity ? 0 : Math.min(u.days - 1, Math.floor((k * pace[1]) / pace[0]))
+    const day = addDays(now, n)
+    plan.set(day, [...(plan.get(day) || []), u])
+  })
+  return [...plan].sort(([a], [b]) => a.localeCompare(b)).map(([day, items]) => ({ day, items }))
+}
+
+/* ---------- hackathon results ---------- */
+export const results = (data) =>
+  list(data.projects)
+    .filter((p) => p.kind === 'hackathon' && (p.status === 'done' || p.result))
+    .map((p) => ({ ...p, on: p.resultDate || (p.dates || []).map((d) => d.end || d.date).filter(isDate).sort().at(-1) || p.updated || '' }))
+    .sort((a, b) => b.on.localeCompare(a.on))
+
+export const resumeText = (data) =>
+  results(data)
+    .filter((p) => ['won', 'placed', 'shortlisted'].includes(p.result))
+    .map((p) => `${p.name}: ${p.award || RESULTS[p.result]}${isDate(p.on) ? ` (${fmt(p.on, { month: 'short', year: 'numeric' })})` : ''}${p.certificate ? `, ${p.certificate}` : ''}`)
+    .join('\n')
 
 /* ---------- archive ---------- */
 export const dropTask = (now) => ({ done: true, doneOn: '', droppedOn: now })

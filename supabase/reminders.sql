@@ -54,7 +54,10 @@ begin
     select s.user_id,
       coalesce((select jsonb_agg(jsonb_build_object('collection', d.collection, 'id', d.id, 'data', d.data))
         from public.docs d
-        where d.user_id = s.user_id and d.collection in ('tasks', 'projects', 'trips')
+        where d.user_id = s.user_id
+          and (d.collection in ('tasks', 'projects', 'trips', 'settings', 'classes')
+            or (d.collection = 'checkout' and d.updated_at > now() - interval '90 days')
+            or (d.collection = 'spends' and d.data ->> 'date' > to_char(now() - interval '35 days', 'YYYY-MM-DD')))
           and coalesce(d.data ->> 'done', '') <> 'true' and coalesce(d.data ->> 'status', '') <> 'done'), '[]'),
       jsonb_agg(jsonb_build_object('endpoint', s.endpoint, 'p256dh', s.p256dh, 'auth', s.auth))
     from public.push_subscriptions s

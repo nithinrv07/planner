@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { alertStatus, sendTest, turnOff, turnOn } from '../lib/alerts.js'
+import { MORNING_AT } from '../lib/reminders.js'
 import { useStore } from '../lib/store.jsx'
 import { Button } from './ui.jsx'
 
@@ -9,6 +10,32 @@ const TEXT = {
   blocked: "Alerts are blocked. Allow notifications for this site in your browser's settings, then reload.",
   install: 'On an iPhone or iPad, first add the planner to your home screen and open it from there.',
   error: 'The planner could not check alerts. Reload the page to try again.',
+}
+
+function Choices() {
+  const { data, ready, save } = useStore()
+  const now = { morning: MORNING_AT, contests: true, ...data.settings.alerts }
+  const set = (fields) => save('settings', 'alerts', { ...now, ...fields })
+  const box = 'flex min-h-11 cursor-pointer items-center gap-3'
+  return (
+    <fieldset disabled={!ready} className="mt-4 grid gap-1 border-t-[1.5px] border-line pt-3">
+      <legend className="sr-only">What to send</legend>
+      <label className={box}>
+        <input type="checkbox" className="size-5.5 accent-ink" checked={!!now.morning} onChange={() => set({ morning: now.morning ? '' : MORNING_AT })} />
+        Morning summary
+      </label>
+      {now.morning && (
+        <label className="flex items-center gap-3 pl-8.5">
+          Send it at
+          <input type="time" className="field w-auto" value={now.morning} onChange={(e) => e.target.value && set({ morning: e.target.value })} />
+        </label>
+      )}
+      <label className={box}>
+        <input type="checkbox" className="size-5.5 accent-ink" checked={!!now.contests} onChange={() => set({ contests: !now.contests })} />
+        New contests, and 2 days before they close
+      </label>
+    </fieldset>
+  )
 }
 
 export function Alerts() {
@@ -48,6 +75,7 @@ export function Alerts() {
           </>
         )}
       </div>
+      {status === 'on' && <Choices />}
     </section>
   )
 }

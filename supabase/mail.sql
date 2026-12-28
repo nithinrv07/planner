@@ -2,7 +2,7 @@
 -- It is safe to run again.
 alter table public.docs drop constraint if exists docs_collection_check;
 alter table public.docs add constraint docs_collection_check
-  check (collection in ('tasks', 'projects', 'ideas', 'trips', 'spends', 'diary', 'settings', 'checkout'));
+  check (collection in ('tasks', 'projects', 'ideas', 'trips', 'spends', 'diary', 'settings', 'checkout', 'classes'));
 
 -- One key per person. It can only add to that person's Check out page.
 create table if not exists planner_private.mail_links (

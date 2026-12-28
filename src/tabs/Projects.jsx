@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { useDialog } from '../components/ItemDialog.jsx'
 import { Mic } from '../components/Mic.jsx'
-import { Button, Empty, Heading, Options } from '../components/ui.jsx'
-import { isActive, list, matchingIdeas, projectType, upcomingDates } from '../lib/calc.js'
-import { KINDS, statusesFor } from '../lib/constants.js'
+import { Button, Empty, Heading, Item, List, Options, Tag } from '../components/ui.jsx'
+import { isActive, list, matchingIdeas, projectType, results, resumeText, upcomingDates } from '../lib/calc.js'
+import { KINDS, RESULTS, statusesFor } from '../lib/constants.js'
 import { daysBetween, fmt, isDate, relative } from '../lib/dates.js'
 import { useStore } from '../lib/store.jsx'
 
@@ -116,6 +116,35 @@ function Card({ p }) {
   )
 }
 
+function Results() {
+  const { data, notify } = useStore()
+  const { edit } = useDialog()
+  const all = results(data)
+  if (!all.length) return null
+  const count = (...k) => all.filter((p) => k.includes(p.result)).length
+  const text = resumeText(data)
+  const copy = () => navigator.clipboard.writeText(text).then(() => notify('Copied for your resume'), () => notify('Your browser did not allow copying'))
+  return (
+    <section id="results" className="mt-10 scroll-mt-20">
+      <Heading title="Hackathon results">{text && <Button onClick={copy}>Copy for resume</Button>}</Heading>
+      <p className="mb-3 text-mute">{all.length} finished, {count('won', 'placed')} with a prize, {count('shortlisted')} shortlisted</p>
+      <List>
+        {all.map((p) => (
+          <Item key={p.id} className="flex-wrap">
+            <div className="min-w-50 flex-1">
+              {p.result && <Tag tone={/won|placed/.test(p.result) ? 'daily' : 'hack'}>{RESULTS[p.result]}</Tag>}
+              <p className="font-semibold wrap-anywhere">{p.name}</p>
+              <p className="text-sm wrap-anywhere text-mute">{[p.award, isDate(p.on) && fmt(p.on, { month: 'short', year: 'numeric' })].filter(Boolean).join(', ')}</p>
+              {/^https:\/\//.test(p.certificate || '') && <a className="inline-block py-1.5 underline" href={p.certificate} target="_blank" rel="noopener noreferrer">Certificate</a>}
+            </div>
+            <Button onClick={() => edit('result', p.id)} aria-label={`${p.result ? 'Edit' : 'Add'} the result of ${p.name}`}>{p.result ? 'Edit' : 'Add result'}</Button>
+          </Item>
+        ))}
+      </List>
+    </section>
+  )
+}
+
 export default function Projects({ go }) {
   const { data, now, ready } = useStore()
   const { add } = useDialog()
@@ -147,6 +176,7 @@ export default function Projects({ go }) {
         <Empty ready={ready}>Nothing here yet. Add a project to start.</Empty>
       )}
       {done > 0 && <Button className="mt-4" onClick={() => go('settings', 'archive')}>See {done} done in the archive</Button>}
+      <Results />
     </>
   )
 }

@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { clashes, events, hasSubmissionDate } from '../lib/calc.js'
-import { CATEGORIES, KINDS, TICKET, statusesFor } from '../lib/constants.js'
+import { CATEGORIES, DAYS, KINDS, RESULTS, TICKET, statusesFor } from '../lib/constants.js'
 import { newId, useStore } from '../lib/store.jsx'
 import { Button, Options } from './ui.jsx'
 
@@ -60,6 +60,27 @@ const FORMS = {
       ['kind', 'Type', { out: 'I spent it', in: 'Money in', lent: 'I lent it' }],
       ['cat', 'Category', Object.fromEntries(CATEGORIES.map((c) => [c, c]))],
       ['date', 'Date', 'date', true],
+    ],
+  },
+  class: {
+    c: 'classes',
+    title: 'class',
+    fields: [
+      ['name', 'Subject', 'text', true],
+      ['day', 'Day', DAYS],
+      ['start', 'Starts', 'time', true],
+      ['end', 'Ends', 'time', true],
+      ['room', 'Room (optional)', 'text'],
+    ],
+  },
+  result: {
+    c: 'projects',
+    title: 'result',
+    fields: [
+      ['result', 'How did it go?', RESULTS],
+      ['award', 'Prize or award (optional)', 'text'],
+      ['resultDate', 'Date (optional)', 'date'],
+      ['certificate', 'Certificate link (starts with https://)', 'url'],
     ],
   },
   budget: {
@@ -166,6 +187,7 @@ function ItemForm({ kind, id, preset, message, ideaId, close }) {
     for (const f of form.fields) doc[f[0]] = fromField(f, values[f[0]], old)
     if ((doc.dates || []).some((d) => d.end && d.end < d.date) || (doc.back && doc.back < doc.travel) || (doc.end && doc.end < doc.date))
       return setError('The end date is before the start date. Change one of them.')
+    if (base === 'class' && doc.end <= doc.start) return setError('The class ends before it starts. Change one of the times.')
     if (base === 'spend' && !doc.amount) return setError('The amount needs to be more than zero.')
 
     if (base === 'project') {
@@ -193,7 +215,7 @@ function ItemForm({ kind, id, preset, message, ideaId, close }) {
     close()
   }
 
-  const heading = base === 'budget' ? 'Monthly budget' : `${id ? 'Edit' : 'Add'} ${TITLE_OF[kind] || form.title}`
+  const heading = base === 'budget' ? 'Monthly budget' : base === 'result' ? `Result of ${old.name}` : `${id ? 'Edit' : 'Add'} ${TITLE_OF[kind] || form.title}`
   return (
     <form onSubmit={submit} className="grid gap-3.5">
       <h2 id="dialog-title">{heading}</h2>
@@ -219,7 +241,7 @@ function ItemForm({ kind, id, preset, message, ideaId, close }) {
       <div className="flex flex-wrap gap-2">
         <Button type="submit" look="dark" disabled={busy}>{busy ? 'Saving' : 'Save'}</Button>
         <Button onClick={close}>Cancel</Button>
-        {id && base !== 'budget' && (
+        {id && base !== 'budget' && base !== 'result' && (
           <Button
             onClick={() => {
               close()
@@ -256,7 +278,8 @@ export function DialogProvider({ children }) {
       const p = data.projects[id]
       const undo = () => patch('projects', id, { status: p.status, updated: p.updated || '' })
       const ok = await patch('projects', id, { status, updated: now })
-      if (ok && status === 'done') notify('Moved to the archive in Settings', undo)
+      if (ok && status === 'done' && p.kind === 'hackathon' && !p.result) show({ kind: 'result', id, message: 'Marked as done. Add the result now, or cancel and add it later.' })
+      else if (ok && status === 'done') notify('Moved to the archive in Settings', undo)
       if (ok && status === 'registered' && !hasSubmissionDate(p))
         show({
           kind: 'project',

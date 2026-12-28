@@ -46,6 +46,8 @@ export const KINDS = {
   freelance: 'Freelance',
   personal: 'Personal',
 }
+export const RESULTS = { '': 'Not added yet', won: 'Won', placed: 'Runner-up or prize', shortlisted: 'Shortlisted', joined: 'Took part', no: 'Not selected' }
+export const DAYS = { 1: 'Monday', 2: 'Tuesday', 3: 'Wednesday', 4: 'Thursday', 5: 'Friday', 6: 'Saturday' }
 const HACK_STATUS = {
   found: 'Found',
   registered: 'Registered',

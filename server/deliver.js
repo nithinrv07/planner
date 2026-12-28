@@ -1,4 +1,4 @@
-import { reminders } from '../src/lib/reminders.js'
+import { digests, reminders } from '../src/lib/reminders.js'
 import { emptyDocs } from '../src/lib/state.js'
 import { toMessage } from './push.js'
 
@@ -10,8 +10,8 @@ export async function deliver({ rpc, send, now = Date.now() }) {
   let sent = 0
   for (const { user_id, docs, subs } of await rpc('reminder_data', {})) {
     const data = emptyDocs()
-    for (const d of docs) data[d.collection][d.id] = d.data
-    const due = reminders(data, now - LOOK_BACK, now)
+    for (const d of docs) if (data[d.collection]) data[d.collection][d.id] = d.data
+    const due = [...reminders(data, now - LOOK_BACK, now), ...digests(data, now - LOOK_BACK, now)]
     if (!due.length) continue
 
     // Claiming first means two overlapping runs cannot send the same alert twice.

@@ -7,7 +7,7 @@ import { parseBackup } from '../lib/state.js'
 import { useStore } from '../lib/store.jsx'
 import { Button } from './ui.jsx'
 
-const COUNTS = [['tasks', 'tasks and exams'], ['projects', 'projects'], ['ideas', 'ideas'], ['trips', 'trips'], ['spends', 'money entries'], ['diary', 'diary days']]
+const COUNTS = [['tasks', 'tasks and exams'], ['projects', 'projects'], ['ideas', 'ideas'], ['trips', 'trips'], ['spends', 'money entries'], ['diary', 'diary days'], ['classes', 'weekly classes']]
 
 export function DataTools() {
   const { data, ready, save, notify } = useStore()

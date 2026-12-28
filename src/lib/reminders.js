@@ -1,7 +1,7 @@
 // Works out which phone alerts fall between two moments. Runs on the server.
 // Dates and times in the planner are Indian time, which has no daylight saving.
-import { isActive, isDue, isRepeating, list, projectType, tripLegs } from './calc.js'
-import { addDays, fmtFull, isDate, toDate } from './dates.js'
+import { checkout, classesOn, events, isActive, isDue, isRepeating, lastDay, list, money, projectType, rupees, studyPlan, todayTasks, tripLegs } from './calc.js'
+import { addDays, daysBetween, fmtFull, isDate, toDate } from './dates.js'
 
 const OFFSET = '+05:30'
 const MORNING = '09:00' // for alerts that come days ahead
@@ -11,7 +11,7 @@ const HOUR = 36e5
 
 const at = (date, time) => Date.parse(`${date}T${time}:00${OFFSET}`)
 export const indianDay = (ms) => new Date(ms + 5.5 * HOUR).toISOString().slice(0, 10)
-const clock = (t) => {
+export const clock = (t) => {
   const [h, m] = t.split(':').map(Number)
   return `${h % 12 || 12}${m ? `:${String(m).padStart(2, '0')}` : ''} ${h < 12 ? 'am' : 'pm'}`
 }
@@ -71,4 +71,50 @@ export function reminders(data, from, to) {
     }
   }
   return out.sort((a, b) => a.at - b.at)
+}
+
+const BATCH = HOUR / 4 // new contests from the same quarter hour share one alert
+export const MORNING_AT = '07:30'
+const names = (xs) => xs.slice(0, 3).map((x) => x.name).join(', ') + (xs.length > 3 ? ` and ${xs.length - 3} more` : '')
+
+export function morningText(data, day) {
+  const { rows, carried } = todayTasks(data, day)
+  const todo = [...rows.filter((t) => !t.done && t.last !== day), ...carried]
+  const classes = classesOn(data, day)
+  const study = (studyPlan(data, day).find((p) => p.day === day)?.items || []).filter((u) => !u.done)
+  const next = events(data, day).find((e) => lastDay(e) >= day && e.type !== 'daily')
+  const m = money(data, day)
+  const days = next && Math.max(0, daysBetween(day, next.date))
+  return {
+    title: todo.length ? `${todo.length} thing${todo.length > 1 ? 's' : ''} to do today` : 'Good morning. No tasks today',
+    body: [
+      todo.length && names(todo.map((t) => ({ name: t.title }))),
+      classes.length && `${classes.length} class${classes.length > 1 ? 'es' : ''}, first at ${clock(classes[0].start)}`,
+      study.length && `Study: ${names(study.map((u) => ({ name: u.t })))}`,
+      next && `Next: ${next.title}, ${days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`}`,
+      m.hasBudget && `Safe to spend: ${rupees(Math.max(0, m.safe))}`,
+    ].filter(Boolean).join('\n'),
+  }
+}
+
+// The morning summary, and contests from the Check out page. Both can be turned off in Settings.
+export function digests(data, from, to) {
+  const out = []
+  const choice = { morning: MORNING_AT, contests: true, ...data.settings?.alerts }
+  const due = (ms) => ms > from && ms <= to
+  for (let d = indianDay(from); d <= indianDay(to); d = addDays(d, 1)) {
+    if (choice.morning && due(at(d, choice.morning))) out.push({ key: `morning/${d}`, at: at(d, choice.morning), ...morningText(data, d), tab: 'today' })
+    if (!choice.contests || !due(at(d, MORNING))) continue
+    const day = addDays(d, 2)
+    const closing = checkout(data, d).filter((x) => x.deadline === day)
+    if (closing.length)
+      out.push({ key: `closing/${d}`, at: at(d, MORNING), title: `${closing.length === 1 ? closing[0].name : `${closing.length} contests`}: registration closes in 2 days`, body: closing.length === 1 ? `Register by ${fmtFull(day)}` : names(closing), tab: 'checkout' })
+  }
+  if (choice.contests) {
+    const batches = {}
+    for (const x of checkout(data, indianDay(to))) if (x.found) (batches[Math.floor(x.found / BATCH) + 1] ||= []).push(x)
+    for (const [n, xs] of Object.entries(batches))
+      if (due(n * BATCH)) out.push({ key: `contests/${n}`, at: n * BATCH, title: xs.length === 1 ? 'New contest to check out' : `${xs.length} new contests to check out`, body: names(xs), tab: 'checkout' })
+  }
+  return out
 }

@@ -102,3 +102,22 @@ test('check out: a key adds only to its own page, and known emails stay as they 
   expect(await as('authenticated', B, `select * from docs where collection = 'checkout'`)).toEqual([])
   expect((await as('authenticated', A, 'select * from mail_link()'))[0].last_at).not.toBe(null)
 })
+
+test('calendar link: private, replaceable, and without notes', async () => {
+  const sql = readFileSync(new URL('../supabase/calendar.sql', import.meta.url), 'utf8')
+  await db.exec(sql)
+  await db.exec(sql)
+  const link = async (user, fresh) => (await as('authenticated', user, 'select calendar_link($1) t', [fresh]))[0].t
+  const read = (t) => as('anon', '', 'select * from calendar_data($1)', [t])
+  await expect(as('anon', '', 'select calendar_link()')).rejects.toThrow(/permission denied/)
+  await as('authenticated', A, `insert into docs (collection, id, data) values ('tasks', 'cal', '{"title":"Shown","note":"hidden"}'), ('classes', 'k', '{"name":"C"}')`)
+  const token = await link(A, false)
+  expect(await link(A, false)).toBe(token)
+  expect((await read(token)).find((r) => r.id === 'cal').data).toEqual({ title: 'Shown' })
+  expect((await read(token)).every((r) => ['tasks', 'projects', 'trips'].includes(r.collection))).toBe(true)
+  expect(await read(await link(B, false))).toEqual([])
+  const fresh = await link(A, true)
+  await expect(read(token)).rejects.toThrow(/not allowed/)
+  await expect(read('')).rejects.toThrow(/not allowed/)
+  expect((await read(fresh)).length).toBeGreaterThan(0)
+})

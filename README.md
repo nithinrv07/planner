@@ -37,6 +37,10 @@ Every 5 minutes the database calls `/api/send-reminders`, which works out what i
 
 Every hour the script sends new contest emails from your own email domain to `/api/mail`. That reads the dates, prize and link (`server/mail.js`) and keeps those, not the email.
 
+## Phone widget
+
+Run `supabase/calendar.sql`. Settings then gives each person a private calendar link (`/api/calendar`) to add to Google Calendar, whose Home screen widget shows it.
+
 ## Where things are
 
 | Path | What |

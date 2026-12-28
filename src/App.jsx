@@ -9,6 +9,7 @@ import CheckOut from './tabs/CheckOut.jsx'
 import Ideas from './tabs/Ideas.jsx'
 import Money from './tabs/Money.jsx'
 import Projects from './tabs/Projects.jsx'
+import Study from './tabs/Study.jsx'
 import Settings from './tabs/Settings.jsx'
 import Today from './tabs/Today.jsx'
 
@@ -20,7 +21,7 @@ const TABS = {
   ideas: ['Ideas', 'idea', Ideas],
   money: ['Money', 'money', Money],
 }
-const VIEWS = { ...Object.fromEntries(Object.entries(TABS).map(([k, t]) => [k, t[2]])), settings: Settings }
+const VIEWS = { ...Object.fromEntries(Object.entries(TABS).map(([k, t]) => [k, t[2]])), settings: Settings, study: Study }
 const tabFromUrl = () => (VIEWS[location.hash.slice(1)] ? location.hash.slice(1) : 'today')
 
 const SettingsButton = ({ className, ...p }) => (
@@ -31,6 +32,15 @@ const SettingsButton = ({ className, ...p }) => (
       <circle cx="8" cy="17" r="3.2" />
     </svg>
     Settings
+  </button>
+)
+
+const StudyButton = ({ className, ...p }) => (
+  <button className={`min-h-11 items-center gap-2 rounded-full px-3.5 font-semibold aria-[current=page]:bg-ink aria-[current=page]:text-bg ${className}`} {...p}>
+    <svg viewBox="0 0 24 24" className="w-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 6C9.500 4.500 6.500 4 3 4v14c3.500 0 6.500.5 9 2 2.500-1.500 5.500-2 9-2V4c-3.500 0-6.500.5-9 2zM12 6v14" />
+    </svg>
+    Study
   </button>
 )
 
@@ -73,10 +83,12 @@ function Planner() {
             {label}
           </button>
         ))}
+        <StudyButton className="hidden sm:flex" aria-current={tab === 'study' ? 'page' : undefined} onClick={() => go('study')} />
         <SettingsButton className="hidden sm:flex" aria-current={tab === 'settings' ? 'page' : undefined} onClick={() => go('settings')} />
       </nav>
       <main className="mx-auto max-w-[1160px] p-4 pb-44 sm:pb-28">
         <div className="-mt-1 mb-2 flex justify-end sm:hidden">
+          <StudyButton className="flex" aria-current={tab === 'study' ? 'page' : undefined} onClick={() => go('study')} />
           <SettingsButton className="flex" aria-current={tab === 'settings' ? 'page' : undefined} onClick={() => go('settings')} />
         </div>
         <View go={go} />

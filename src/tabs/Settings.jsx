@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Alerts } from '../components/Alerts.jsx'
 import { Archive } from '../components/Archive.jsx'
+import { PhoneWidget } from '../components/PhoneWidget.jsx'
 import { DataTools } from '../components/DataTools.jsx'
 import { Button } from '../components/ui.jsx'
 import { useStore } from '../lib/store.jsx'
@@ -60,6 +61,7 @@ export default function Settings() {
       <Name />
       <Appearance />
       <Alerts />
+      <PhoneWidget />
       <DataTools />
       <Archive />
     </div>

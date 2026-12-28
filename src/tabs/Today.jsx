@@ -1,10 +1,11 @@
 import { useState } from 'react'
+import { ClassList, StudyList } from '../components/StudyParts.jsx'
 import { Diary } from '../components/Diary.jsx'
 import { useDialog } from '../components/ItemDialog.jsx'
 import { QuickAdd } from '../components/QuickAdd.jsx'
 import { Button, CalendarLink, DaysLeft, Empty, Heading, Item, List, Tag, When } from '../components/ui.jsx'
-import { attention, dropTask, events, isRepeating, isTaskDone, lastDay, money, rupees, tickPatch, todayTasks } from '../lib/calc.js'
-import { TYPES } from '../lib/constants.js'
+import { attention, classesOn, dropTask, events, isRepeating, isTaskDone, lastDay, list, money, rupees, studyPlan, tickPatch, todayTasks } from '../lib/calc.js'
+import { HOLIDAYS, TYPES } from '../lib/constants.js'
 import { addDays, daysBetween, fmtFull, fmtLong } from '../lib/dates.js'
 import { newId, useStore } from '../lib/store.jsx'
 
@@ -104,6 +105,8 @@ export default function Today({ go }) {
   const days = next && Math.max(0, daysBetween(now, next.date))
   const m = money(data, now)
   const alerts = attention(data, now)
+  const classes = classesOn(data, now)
+  const study = studyPlan(data, now).find((p) => p.day === now)?.items || []
 
   return (
     <div className="grid gap-8">
@@ -158,6 +161,18 @@ export default function Today({ go }) {
             <Empty ready={ready}>Nothing needs you right now.</Empty>
           )}
           {alerts.length > 4 && !all && <Button className="mt-2.5" onClick={() => setAll(true)}>Show {alerts.length - 4} more</Button>}
+        </section>
+      </div>
+      <div className="grid gap-8 md:grid-cols-2">
+        <section>
+          <Heading title="Classes today"><Button onClick={() => go('study')}>Timetable</Button></Heading>
+          {classes.length ? <ClassList classes={classes} live /> : (
+            <Empty ready={ready}>{!list(data.classes).length ? 'Add your timetable to see your classes here.' : HOLIDAYS[now] ? `Holiday: ${HOLIDAYS[now]}` : 'No classes today.'}</Empty>
+          )}
+        </section>
+        <section>
+          <Heading title="Study today"><Button onClick={() => go('study', 'plan')}>Study plan</Button></Heading>
+          {study.length ? <StudyList items={study} /> : <Empty ready={ready}>Nothing to study today. Add units to an exam to get a plan.</Empty>}
         </section>
       </div>
       <Diary />
