@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
+import { ProjectActions, ProjectPage } from '../components/ProjectPage.jsx'
 import { Button, Empty, Heading, Item, List, Options, Tag } from '../components/ui.jsx'
 import { supabase } from '../lib/backend.js'
 import { KINDS } from '../lib/constants.js'
 import { fmt, isDate } from '../lib/dates.js'
 import { MAX_TEXT, emptyTask, gaps, hasDue, planDocs, planOf, problem, toDraft } from '../lib/plan.js'
-import { GUESS, deadlineOf, hasEffort, projectTasks, taskProgress } from '../lib/progress.js'
+import { GUESS, deadlineOf, hasEffort } from '../lib/progress.js'
 import { newId, useStore } from '../lib/store.jsx'
 
 const ERRORS = {
@@ -276,43 +277,6 @@ function Review({ state, update, project, back, done, busy, setBusy }) {
   )
 }
 
-function Saved({ project, plan }) {
-  const { data } = useStore()
-  const tasks = projectTasks(data, project.id)
-  const groups = [...(project.milestones || []), { id: '', name: 'No milestone' }]
-  return (
-    <div className="grid gap-8">
-      {project.goal && <p>{project.goal}</p>}
-      {groups.map((g) => {
-        const mine = tasks.filter((t) => (t.milestone || '') === g.id)
-        if (!mine.length) return null
-        return (
-          <section key={g.id}>
-            <Heading title={g.name}>{isDate(g.due) && <span className="text-mute">Due {fmt(g.due)}</span>}</Heading>
-            <List>
-              {mine.map((t) => (
-                <Item key={t.id}>
-                  <div className="min-w-0 flex-1 wrap-anywhere">
-                    <p className="font-semibold">{t.title}</p>
-                    <p className="text-sm text-mute">{hasEffort(t) ? `${+t.effort} h` : `${GUESS} h, estimated`}{isDate(t.due) && `, by ${fmt(t.due)}`}</p>
-                  </div>
-                  <span className="font-semibold">{Math.round(taskProgress(t) * 100)}%</span>
-                </Item>
-              ))}
-            </List>
-          </section>
-        )
-      })}
-      {plan.text && (
-        <details>
-          <summary className="min-h-11 font-semibold">Original plan</summary>
-          <p className="whitespace-pre-wrap wrap-anywhere">{plan.text}</p>
-        </details>
-      )}
-    </div>
-  )
-}
-
 function NewPlan({ project, go, busy, setBusy }) {
   const { notify } = useStore()
   const [state, update, clear] = useDraft(project?.id)
@@ -342,8 +306,9 @@ export default function Plan({ id, go }) {
       <div>
         <button className="min-h-11 font-semibold underline" onClick={() => go('projects')}>Back to Projects</button>
         <h1 className="text-[34px] wrap-anywhere">{project ? project.name : id ? 'Plan' : 'New project from a plan'}</h1>
+        {project && <div className="mt-3"><ProjectActions p={project} /></div>}
       </div>
-      {!ready || (id && !project) ? <Empty ready={ready}>This project is not here any more.</Empty> : plan && !busy ? <Saved project={project} plan={plan} /> : <NewPlan project={project} go={go} busy={busy} setBusy={setBusy} />}
+      {!ready || (id && !project) ? <Empty ready={ready}>This project is not here any more.</Empty> : plan && !busy ? <ProjectPage project={project} plan={plan} /> : <NewPlan project={project} go={go} busy={busy} setBusy={setBusy} />}
     </div>
   )
 }

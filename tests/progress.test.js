@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { deadlineOf, doNext, findLoop, projectNumbers, projectTasks, statusFromChecklist, taskProgress } from '../src/lib/progress.js'
+import { deadlineOf, doNext, findLoop, projectNumbers, projectTasks, statusFromChecklist, taskProgress, confirmTask, unconfirmTask, startTask, hours, waitsFor, dueOf, statusOf } from '../src/lib/progress.js'
 
 const NOW = '2027-01-10'
 const items = (found, total, kind = 'code') => Array.from({ length: total }, (_, i) => ({ t: `item ${i + 1}`, kind, found: i < found }))
@@ -115,4 +115,21 @@ test('tasks that wait for each other in a circle are found', () => {
   expect(findLoop([t('a'), t('b', 'a'), t('c', 'a', 'b'), t('d', 'gone')])).toBe(null)
   expect(findLoop([t('a', 'a')])).toEqual(['a'])
   expect(findLoop([t('x', 'a'), t('a', 'b'), t('b', 'c'), t('c', 'a')])).toEqual(['a', 'b', 'c'])
+})
+
+test('your own word finishes a task, and taking it back returns to what the checklist proves', () => {
+  const code = { id: 'a', status: 'not_started', checklist: [{ t: 'x', kind: 'code', found: true }, { t: 'y', kind: 'code', found: false }] }
+  const said = { ...code, ...confirmTask('2027-01-04') }
+  expect([taskProgress(said), said.confirmed]).toEqual([1, '2027-01-04'])
+  expect(taskProgress({ ...said, ...unconfirmTask(said) })).toBeCloseTo(0.4)
+  const slides = { id: 'b', code: false, status: 'not_started' }
+  expect(taskProgress({ ...slides, ...startTask() })).toBe(0.5)
+  expect(statusOf({ ...slides, ...unconfirmTask(slides) })).toBe('in_progress')
+})
+test('texts and dates of a task', () => {
+  expect([0, 0.2, 0.5, 1, 1.25, 22].map(hours)).toEqual(['0 h', '12 min', '30 min', '1 h', '1.3 h', '22 h'])
+  const p = { milestones: [{ id: 'm', due: '2027-01-08' }] }
+  expect([dueOf(p, { milestone: 'm' }), dueOf(p, { milestone: 'm', due: '2027-01-05' }), dueOf(p, {})]).toEqual(['2027-01-08', '2027-01-05', undefined])
+  const tasks = [{ id: 'a' }, { id: 'b', status: 'code_complete' }, { id: 'c', dropped: '2027-01-01' }]
+  expect(waitsFor({ after: ['a', 'b', 'c', 'gone'] }, tasks)).toEqual([tasks[0]])
 })

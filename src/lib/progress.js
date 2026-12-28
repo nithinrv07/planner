@@ -8,6 +8,7 @@
 //   code                 false for a PPT, a report and so on
 //   checklist            [{ t, kind: 'code' | 'test', found, path, commit, note }]
 //   after                ids of the tasks that have to be finished first
+//   confirmed            the day you said that it works. A check may question that, not undo it
 //   blocked, blockedWhy, dropped (a date), source, override, overrideWhy
 import { list } from './calc.js'
 import { addDays, isDate } from './dates.js'
@@ -16,6 +17,8 @@ export const GUESS = 2 // hours, when a task has no effort
 const UNPROVEN = 0.8 // the most that reading code alone can give
 const TINY = 1e-9 // absorbs the rounding of decimal numbers
 export const HEALTH = { on_track: 'On track', at_risk: 'At risk', behind: 'Behind' }
+
+export const STATUS = { not_started: 'Not started', in_progress: 'In progress', code_complete: 'Built, not tested', verified: 'Done' }
 
 export const isDropped = (t) => !!t.dropped
 export const projectTasks = (data, id) => list(data.tasks).filter((t) => t.project === id && !isDropped(t))
@@ -58,13 +61,24 @@ function totals(tasks) {
   return { total, earned, progress, percent: percent(progress), left: Math.max(0, total - earned), estimated: tasks.some((t) => !hasEffort(t)) }
 }
 
-// `now` is today's date in India. A task with no due date of its own uses its milestone's.
+// A task with no due date of its own uses its milestone's.
+export const dueOf = (project, t) => [t.due, (project.milestones || []).find((m) => m.id === t.milestone)?.due].find(isDate)
+
+// "1.5 h", or "30 min" below an hour
+export const hours = (h) => (h > 0 && h < 1 ? `${Math.max(1, Math.round(h * 60))} min` : `${Math.round(h * 10) / 10} h`)
+
+/* ---------- what you say about a task ---------- */
+export const confirmTask = (now) => ({ status: 'verified', confirmed: now })
+export const startTask = () => ({ status: 'in_progress' })
+// Back to what the checklist proves.
+export const unconfirmTask = (t) => ({ status: t.code === false ? 'in_progress' : statusFromChecklist(t.checklist), confirmed: '' })
+
+// `now` is today's date in India.
 export function projectNumbers(project, allTasks, now) {
   const tasks = allTasks.filter((t) => !isDropped(t))
   const milestones = project.milestones || []
   const sum = totals(tasks)
-  const dueOf = (t) => [t.due, milestones.find((m) => m.id === t.milestone)?.due].find(isDate)
-  const planned = tasks.filter((t) => dueOf(t) <= now).reduce((a, t) => a + effortOf(t), 0)
+  const planned = tasks.filter((t) => dueOf(project, t) <= now).reduce((a, t) => a + effortOf(t), 0)
   const score = planned ? sum.earned / planned : null
   const deadline = deadlineOf(project)
   let health = null // no tasks, so there is nothing to judge
@@ -115,14 +129,14 @@ export function nextStep(t) {
   return statusOf(t) === 'code_complete' ? `Test it and confirm it works: ${t.title}` : t.title
 }
 
+// The unfinished tasks that this one waits for. One that was dropped or deleted holds nothing up.
+export const waitsFor = (t, tasks) => (t.after || []).map((id) => tasks.find((o) => o.id === id)).filter((o) => o && !isDropped(o) && !isBuilt(o))
+
 export function doNext(allTasks, now, count = 3) {
   const tasks = allTasks.filter((t) => !isDropped(t))
-  const byId = new Map(tasks.map((t) => [t.id, t]))
   const soon = addDays(now, 3)
-  // A task that was dropped or deleted holds nothing up.
-  const ready = (t) => (t.after || []).every((id) => !byId.has(id) || isBuilt(byId.get(id)))
   return tasks
-    .filter((t) => statusOf(t) !== 'verified' && !t.blocked && ready(t))
+    .filter((t) => statusOf(t) !== 'verified' && !t.blocked && !waitsFor(t, tasks).length)
     .map((t) => ({
       task: t,
       step: nextStep(t),

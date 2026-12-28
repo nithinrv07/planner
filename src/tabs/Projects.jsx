@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { useDialog } from '../components/ItemDialog.jsx'
 import { Mic } from '../components/Mic.jsx'
-import { Bar, Button, Empty, Heading, Item, List, Options, Tag } from '../components/ui.jsx'
+import { Progress, ProjectActions } from '../components/ProjectPage.jsx'
+import { Button, Empty, Heading, Item, List, Tag } from '../components/ui.jsx'
 import { isActive, list, matchingIdeas, projectType, results, resumeText, upcomingDates } from '../lib/calc.js'
 import { KINDS, RESULTS, statusesFor } from '../lib/constants.js'
 import { planOf } from '../lib/plan.js'
-import { HEALTH, projectNumbers, projectTasks } from '../lib/progress.js'
+import { projectNumbers, projectTasks } from '../lib/progress.js'
 import { daysBetween, fmt, isDate, relative } from '../lib/dates.js'
 import { useStore } from '../lib/store.jsx'
 
@@ -32,27 +33,20 @@ function AddLine({ label, placeholder, onAdd, long }) {
   )
 }
 
-const TONES = { on_track: 'proj', at_risk: 'daily', behind: 'trip' }
 function PlanBox({ p, go }) {
   const { data, now } = useStore()
   if (!planOf(data, p.id)) return <Button look="card" onClick={() => go(`plan/${p.id}`)} aria-label={`Upload a plan for ${p.name}`}>Upload your plan</Button>
   const n = projectNumbers(p, projectTasks(data, p.id), now)
   return (
     <div className="grid gap-2">
-      <div className="flex items-center justify-between gap-2">
-        <strong className="font-head text-xl">{n.percent}% done</strong>
-        {n.health && <Tag tone={TONES[n.health]}>{HEALTH[n.health]}</Tag>}
-      </div>
-      <Bar percent={n.percent} />
-      <p className="text-sm text-mute">{Math.round(n.left)} h of work left{n.estimated && ', partly estimated'}. Never checked</p>
-      <Button look="card" onClick={() => go(`plan/${p.id}`)} aria-label={`See the plan of ${p.name}`}>See the plan</Button>
+      <Progress numbers={n} />
+      <Button look="card" onClick={() => go(`plan/${p.id}`)} aria-label={`Open the project page of ${p.name}`}>Open project page</Button>
     </div>
   )
 }
 
 function Card({ p, go }) {
   const { data, now, patch, notify } = useStore()
-  const { edit, setProjectStatus } = useDialog()
   const dates = (p.dates || []).filter((d) => isDate(d.date))
   const checks = p.checklist || []
   const ideas = matchingIdeas(p, data)
@@ -66,16 +60,11 @@ function Card({ p, go }) {
   return (
     <article className={`tone-${projectType(p)} overflow-hidden rounded-3xl bg-soft`}>
       <header className="bg-(--c) px-4.5 py-4 text-(--t)">
-        <p className="text-sm">{KINDS[p.kind] || 'Project'}</p>
-        <h3 className="text-[22px] wrap-anywhere">{p.name}</h3>
+        <p className="text-sm">{[KINDS[p.kind] || 'Project', p.kind !== 'hackathon' && p.status !== 'active' && statusesFor(p.kind)[p.status]].filter(Boolean).join(', ')}</p>
+        <h3 className="text-[22px] wrap-anywhere"><button className="min-h-11 text-left underline decoration-2 underline-offset-4" onClick={() => go(`plan/${p.id}`)}>{p.name}</button></h3>
       </header>
       <div className="grid gap-2.5 px-4.5 py-3.5 wrap-anywhere">
-        <div className="flex gap-2">
-          <select className="field flex-1" aria-label={`Status of ${p.name}`} value={p.status} onChange={(e) => setProjectStatus(p.id, e.target.value)}>
-            <Options of={statusesFor(p.kind)} />
-          </select>
-          <Button look="card" onClick={() => edit('project', p.id)} aria-label={`Edit ${p.name}`}>Edit</Button>
-        </div>
+        {p.kind === 'hackathon' && <ProjectActions p={p} look="card" />}
         <PlanBox p={p} go={go} />
         {dates.length ? (
           <dl className="grid gap-1.5">
