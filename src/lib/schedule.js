@@ -74,7 +74,7 @@ const examLike = (data, now, e) => openExams(data, now).find((o) => same(o.title
 // 'new', 'change' or 'same', compared with what is in the planner
 export function stateOfClass(data, c) {
   const old = classAt(data, c)
-  return !old ? 'new' : old.name === c.name && old.end === c.end && (old.room || '') === c.room ? 'same' : 'change'
+  return !old ? 'new' : old.name === c.name && old.end === c.end && (!c.room || (old.room || '') === c.room) ? 'same' : 'change'
 }
 export function stateOfExam(data, now, e) {
   const old = examLike(data, now, e)
@@ -98,7 +98,7 @@ export function scheduleDocs({ data, now, classes, exams, newId }) {
     const slot = `${c.day} ${c.start}`
     const id = old || at.get(slot) || newId()
     at.set(slot, id)
-    put('classes', id, { ...keep, day: String(c.day), name: c.name.trim(), start: c.start, end: c.end, room: c.room.trim() })
+    put('classes', id, { ...keep, day: String(c.day), name: c.name.trim(), start: c.start, end: c.end, room: c.room.trim() || keep.room || '' })
   }
   for (const e of exams) {
     const { id: old, ...keep } = examLike(data, now, e) || {}

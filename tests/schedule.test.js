@@ -32,6 +32,11 @@ test('each line is compared with the planner', () => {
   expect([faultOfClass(cls()), faultOfClass(cls({ end: '' })), faultOfClass(cls({ end: '08:00' })), faultOfExam(exam()), faultOfExam(exam({ date: '' }))]).toEqual(['', 'Time missing', 'Ends before it starts', '', 'Date missing'])
 })
 
+test('a photo without rooms keeps the saved rooms', () => {
+  expect(stateOfClass(data, cls({ room: '' }))).toBe('same')
+  expect(scheduleDocs({ data, now: NOW, newId, classes: [cls({ name: 'Physics', room: '' })], exams: [] })[0].data.room).toBe('A1')
+})
+
 test('saving updates what is there, adds the rest and loses nothing', () => {
   const docs = scheduleDocs({ data, now: NOW, newId, classes: [cls({ name: 'Physics' }), cls({ day: '3' }), cls({ day: '3', name: 'Twice' })], exams: [exam({ date: '2027-01-22', units: ['unit 1', 'Unit 2'] }), exam({ title: 'Maths test', time: '10:00' })] })
   expect(docs.map((d) => [d.c, d.id === 'a' || d.id === 'e' ? d.id : 'new'])).toEqual([['classes', 'a'], ['classes', 'new'], ['tasks', 'e'], ['tasks', 'new']])
