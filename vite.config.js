@@ -10,7 +10,7 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: false, // src/lib/newVersion.js does it
-      workbox: { skipWaiting: true, clientsClaim: true, importScripts: ['/push.js'], globPatterns: ['**/*.{js,css,html,svg,png,woff2}'] },
+      workbox: { skipWaiting: true, clientsClaim: true, importScripts: ['/push.js'], globIgnores: ['**/pdf*'], globPatterns: ['**/*.{js,css,html,svg,png,woff2}'] },
       manifest: {
         name: 'Planner',
         short_name: 'Planner',

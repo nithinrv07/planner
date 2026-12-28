@@ -4,11 +4,13 @@ import { Button, Empty, Heading, Item, List, Options, Tag } from '../components/
 import { supabase } from '../lib/backend.js'
 import { KINDS } from '../lib/constants.js'
 import { fmt, isDate } from '../lib/dates.js'
+import { FILE_ERRORS, isShaky, readFile } from '../lib/files.js'
 import { MAX_TEXT, emptyTask, gaps, hasDue, planDocs, planOf, problem, toDraft } from '../lib/plan.js'
 import { GUESS, deadlineOf, hasEffort } from '../lib/progress.js'
 import { newId, useStore } from '../lib/store.jsx'
 
 const ERRORS = {
+  ...FILE_ERRORS,
   signed_out: 'You are signed out. Sign in again, then press "Read my plan".',
   empty: 'That is too short to be a plan. Paste the whole plan.',
   too_long: 'That plan is too long. Paste a shorter version.',
@@ -60,15 +62,28 @@ function useDraft(id) {
 function Upload({ state, update, start }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [opening, setOpening] = useState('')
+  const [from, setFrom] = useState('')
   const file = useRef(null)
   const { text } = state
   async function pick(e) {
     const f = e.target.files[0]
     e.target.value = ''
     if (!f) return
-    if (f.size > MAX_TEXT * 4) return setError(ERRORS.too_long)
     setError('')
-    update({ text: await f.text() })
+    setFrom('')
+    setOpening(f.name)
+    try {
+      const found = await readFile(f)
+      if (text.trim() && text.trim() !== found && !confirm(`Replace the text in the box with ${f.name}?`)) return
+      update({ text: found })
+      if (found.length > MAX_TEXT) setError(ERRORS.too_long)
+      else setFrom(`This is the text of ${f.name}. ${isShaky(f, found) ? 'Tamil often comes out wrong from a PDF, so check it, or choose the Word file instead.' : 'Look through it, and correct what came out wrong.'}`)
+    } catch (err) {
+      setError(ERRORS[err.message] || ERRORS.file_broken)
+    } finally {
+      setOpening('')
+    }
   }
   async function read(e) {
     e.preventDefault()
@@ -87,10 +102,12 @@ function Upload({ state, update, start }) {
     <form onSubmit={read} className="grid max-w-[720px] justify-items-start gap-3.5">
       <label className="grid w-full gap-1 font-semibold">
         Paste your plan
-        <textarea rows="12" className="field font-normal" value={text} disabled={busy} onChange={(e) => update({ text: e.target.value })} />
+        <textarea rows="12" className="field font-normal" value={text} disabled={busy || !!opening} onChange={(e) => update({ text: e.target.value })} />
       </label>
-      <Button onClick={() => file.current.click()} disabled={busy}>Choose a text or Markdown file</Button>
-      <input ref={file} type="file" accept=".md,.markdown,.txt,text/plain,text/markdown" hidden onChange={pick} aria-label="Plan file" />
+      <Button onClick={() => file.current.click()} disabled={busy || !!opening}>{opening ? 'Opening the file' : 'Choose a file'}</Button>
+      <p className="text-sm text-mute">PDF, Word (DOCX), text or Markdown. The file stays on this device, and only its text goes in the box.</p>
+      <p role="status" className="wrap-anywhere">{from}</p>
+      <input ref={file} type="file" accept=".pdf,.docx,.md,.markdown,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown" hidden onChange={pick} aria-label="Plan file" />
       {supabase ? (
         <p className="text-mute">Your plan is sent to Google Gemini's free service. Google may use it to improve its products, and its staff may read it. Leave out anything private.</p>
       ) : (
@@ -98,8 +115,8 @@ function Upload({ state, update, start }) {
       )}
       <p role="alert" className="font-semibold">{error}</p>
       <div className="flex flex-wrap gap-2">
-        {supabase && <Button type="submit" look="dark" disabled={busy || text.trim().length < 20}>{busy ? 'Reading your plan' : 'Read my plan'}</Button>}
-        <Button disabled={busy} onClick={() => start({ name: '', goal: '', deadline: '', milestones: [], tasks: [] })}>Add the tasks myself</Button>
+        {supabase && <Button type="submit" look="dark" disabled={busy || !!opening || text.trim().length < 20}>{busy ? 'Reading your plan' : 'Read my plan'}</Button>}
+        <Button disabled={busy || !!opening} onClick={() => start({ name: '', goal: '', deadline: '', milestones: [], tasks: [] })}>Add the tasks myself</Button>
       </div>
       <p role="status" className="text-mute">{busy && 'This can take a minute or two. Keep this page open.'}</p>
     </form>
