@@ -8,6 +8,7 @@ import Calendar from './tabs/Calendar.jsx'
 import CheckOut from './tabs/CheckOut.jsx'
 import Ideas from './tabs/Ideas.jsx'
 import Money from './tabs/Money.jsx'
+import Plan from './tabs/Plan.jsx'
 import Projects from './tabs/Projects.jsx'
 import Study from './tabs/Study.jsx'
 import Settings from './tabs/Settings.jsx'
@@ -21,8 +22,9 @@ const TABS = {
   ideas: ['Ideas', 'idea', Ideas],
   money: ['Money', 'money', Money],
 }
-const VIEWS = { ...Object.fromEntries(Object.entries(TABS).map(([k, t]) => [k, t[2]])), settings: Settings, study: Study }
-const tabFromUrl = () => (VIEWS[location.hash.slice(1)] ? location.hash.slice(1) : 'today')
+const VIEWS = { ...Object.fromEntries(Object.entries(TABS).map(([k, t]) => [k, t[2]])), settings: Settings, study: Study, plan: Plan }
+// The address is #view, or #view/id for a page about one item.
+const tabFromUrl = () => (VIEWS[location.hash.slice(1).split('/')[0]] ? location.hash.slice(1) : 'today')
 
 const SettingsButton = ({ className, ...p }) => (
   <button className={`min-h-11 items-center gap-2 rounded-full px-3.5 font-semibold aria-[current=page]:bg-ink aria-[current=page]:text-bg ${className}`} {...p}>
@@ -47,7 +49,9 @@ const StudyButton = ({ className, ...p }) => (
 function Planner() {
   const [tab, setTab] = useState(tabFromUrl)
   const { pick } = useDialog()
-  const View = VIEWS[tab]
+  const [view, itemId] = tab.split('/')
+  const View = VIEWS[view]
+  const current = view === 'plan' ? 'projects' : view
   useEffect(() => {
     const sync = () => setTab(tabFromUrl())
     addEventListener('hashchange', sync)
@@ -76,7 +80,7 @@ function Planner() {
           <button
             key={id}
             onClick={() => go(id)}
-            aria-current={tab === id ? 'page' : undefined}
+            aria-current={current === id ? 'page' : undefined}
             className={`group tone-${tone} flex min-h-11 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl px-0.5 py-1.5 text-sm font-semibold aria-[current=page]:bg-(--c) aria-[current=page]:text-(--t) sm:flex-none sm:flex-row sm:gap-2 sm:rounded-full sm:px-3.5 sm:text-base`}
           >
             <span className="size-3 rounded-full bg-(--c) group-aria-[current=page]:bg-(--t)" />
@@ -91,7 +95,7 @@ function Planner() {
           <StudyButton className="flex" aria-current={tab === 'study' ? 'page' : undefined} onClick={() => go('study')} />
           <SettingsButton className="flex" aria-current={tab === 'settings' ? 'page' : undefined} onClick={() => go('settings')} />
         </div>
-        <View go={go} />
+        <View key={tab} go={go} id={itemId} />
       </main>
       <button
         onClick={pick}

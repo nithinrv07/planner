@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
-import { clashes, events, hasSubmissionDate } from '../lib/calc.js'
+import { clashes, events, hasSubmissionDate, list } from '../lib/calc.js'
 import { CATEGORIES, DAYS, KINDS, RESULTS, TICKET, statusesFor } from '../lib/constants.js'
 import { newId, useStore } from '../lib/store.jsx'
 import { Button, Options } from './ui.jsx'
@@ -168,7 +168,16 @@ function Rows({ legend, cols, value, onChange }) {
 
 function ItemForm({ kind, id, preset, message, ideaId, close }) {
   const store = useStore()
-  const { data, now, save, patch, remove, notify } = store
+  const { data, now, save, saveMany, patch, del, remove, notify } = store
+  // A project takes its plan and tasks with it.
+  async function removeProject() {
+    const parts = ['tasks', 'plans', 'checks', 'updates'].flatMap((c) => list(data[c]).filter((x) => x.project === id).map(({ id: part, ...doc }) => ({ c, id: part, data: doc })))
+    if (!parts.length) return remove('projects', { ...old, id })
+    if (!confirm(`Delete ${old.name} with its plan and ${parts.filter((x) => x.c === 'tasks').length} tasks?`)) return
+    if (!(await del('projects', id))) return
+    await Promise.all(parts.map((x) => del(x.c, x.id)))
+    notify('Deleted', () => saveMany([{ c: 'projects', id, data: old }, ...parts]))
+  }
   const base = FORM_OF[kind] || kind
   const form = FORMS[base]
   const [old] = useState(() => (id ? data[form.c][id] : null))
@@ -245,7 +254,7 @@ function ItemForm({ kind, id, preset, message, ideaId, close }) {
           <Button
             onClick={() => {
               close()
-              remove(form.c, { ...old, id })
+              base === 'project' ? removeProject() : remove(form.c, { ...old, id })
             }}
           >
             Delete

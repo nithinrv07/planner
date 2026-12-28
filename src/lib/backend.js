@@ -1,5 +1,6 @@
-// Two places to keep documents, with the same four functions:
+// Two places to keep documents, with the same functions:
 //   listen({ onLoading, onLoad, onRow, onGone, onError }) -> stop
+//   saveMany([{ c, id, data }]) -> rows, all or nothing
 //   save(collection, id, data) -> row,  patch(collection, id, fields) -> row,  del(collection, id)
 // A row is { collection, id, data, rev }. `rev` grows with every write.
 import { createClient } from '@supabase/supabase-js'
@@ -48,6 +49,7 @@ export function localBackend(storage = localStorage) {
         if (!old) throw new Error('missing')
         return { ...old, ...fields }
       }),
+    saveMany: async (items) => items.map((x) => write(x.c, x.id, () => x.data)),
     del: async (c, id) => void write(c, id, () => null),
   }
 }
@@ -111,6 +113,9 @@ export function supabaseBackend(client, userId) {
     },
     save: async (c, id, data) =>
       check(await client.from('docs').upsert({ user_id: userId, collection: c, id, data }).select(cols).single()),
+    // One statement, so either everything is saved or nothing.
+    saveMany: async (items) =>
+      check(await client.from('docs').upsert(items.map((x) => ({ user_id: userId, collection: x.c, id: x.id, data: x.data }))).select(cols)),
     patch: async (c, id, fields) => {
       const rows = check(await client.rpc('patch_doc', { p_collection: c, p_id: id, p_fields: fields }))
       if (!rows.length) throw new Error('missing')

@@ -45,6 +45,8 @@ Run `supabase/calendar.sql`. Settings then gives each person a private calendar 
 
 Run `supabase/projects.sql`. It adds plan versions, checks and updates for projects. The calculations are in `src/lib/progress.js`.
 
+To have plans read for you, make a free Gemini key at aistudio.google.com/apikey and save it in Vercel as `AI_API_KEY`, then redeploy. On the free tier Google may use what is sent, and its staff may read it.
+
 ## Where things are
 
 | Path | What |

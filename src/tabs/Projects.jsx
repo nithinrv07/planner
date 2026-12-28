@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { useDialog } from '../components/ItemDialog.jsx'
 import { Mic } from '../components/Mic.jsx'
-import { Button, Empty, Heading, Item, List, Options, Tag } from '../components/ui.jsx'
+import { Bar, Button, Empty, Heading, Item, List, Options, Tag } from '../components/ui.jsx'
 import { isActive, list, matchingIdeas, projectType, results, resumeText, upcomingDates } from '../lib/calc.js'
 import { KINDS, RESULTS, statusesFor } from '../lib/constants.js'
+import { planOf } from '../lib/plan.js'
+import { HEALTH, projectNumbers, projectTasks } from '../lib/progress.js'
 import { daysBetween, fmt, isDate, relative } from '../lib/dates.js'
 import { useStore } from '../lib/store.jsx'
 
@@ -30,7 +32,25 @@ function AddLine({ label, placeholder, onAdd, long }) {
   )
 }
 
-function Card({ p }) {
+const TONES = { on_track: 'proj', at_risk: 'daily', behind: 'trip' }
+function PlanBox({ p, go }) {
+  const { data, now } = useStore()
+  if (!planOf(data, p.id)) return <Button look="card" onClick={() => go(`plan/${p.id}`)} aria-label={`Upload a plan for ${p.name}`}>Upload your plan</Button>
+  const n = projectNumbers(p, projectTasks(data, p.id), now)
+  return (
+    <div className="grid gap-2">
+      <div className="flex items-center justify-between gap-2">
+        <strong className="font-head text-xl">{n.percent}% done</strong>
+        {n.health && <Tag tone={TONES[n.health]}>{HEALTH[n.health]}</Tag>}
+      </div>
+      <Bar percent={n.percent} />
+      <p className="text-sm text-mute">{Math.round(n.left)} h of work left{n.estimated && ', partly estimated'}. Never checked</p>
+      <Button look="card" onClick={() => go(`plan/${p.id}`)} aria-label={`See the plan of ${p.name}`}>See the plan</Button>
+    </div>
+  )
+}
+
+function Card({ p, go }) {
   const { data, now, patch, notify } = useStore()
   const { edit, setProjectStatus } = useDialog()
   const dates = (p.dates || []).filter((d) => isDate(d.date))
@@ -56,6 +76,7 @@ function Card({ p }) {
           </select>
           <Button look="card" onClick={() => edit('project', p.id)} aria-label={`Edit ${p.name}`}>Edit</Button>
         </div>
+        <PlanBox p={p} go={go} />
         {dates.length ? (
           <dl className="grid gap-1.5">
             {dates.map((d, i) => (
@@ -159,7 +180,10 @@ export default function Projects({ go }) {
   return (
     <>
       <Heading title={<h1 className="text-[34px]">Projects</h1>}>
-        <Button look="dark" onClick={() => add('project')}>Add project</Button>
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={() => go('plan')}>Add from a plan</Button>
+          <Button look="dark" onClick={() => add('project')}>Add project</Button>
+        </div>
       </Heading>
       <div className="mb-3.5 flex flex-wrap gap-2">
         {Object.entries({ all: 'All', ...KINDS }).map(([k, t]) => (
@@ -170,7 +194,7 @@ export default function Projects({ go }) {
       </div>
       {shown.length ? (
         <div className="grid items-start gap-3.5 sm:grid-cols-[repeat(auto-fill,minmax(330px,1fr))]">
-          {shown.map((p) => <Card key={p.id} p={p} />)}
+          {shown.map((p) => <Card key={p.id} p={p} go={go} />)}
         </div>
       ) : (
         <Empty ready={ready}>Nothing here yet. Add a project to start.</Empty>

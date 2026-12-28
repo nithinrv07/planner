@@ -80,11 +80,33 @@ export function StoreProvider({ backend, children }) {
     const save = (c, id, { id: _, ...doc }) => send({ type: 'set', c, id, data: doc }, () => backend.save(c, id, doc))
     const patch = (c, id, fields) => send({ type: 'patch', c, id, data: fields }, () => backend.patch(c, id, fields))
     const del = (c, id) => send({ type: 'del', c, id }, () => backend.del(c, id))
+    // Saves several items together: all of them, or none.
+    const saveMany = async (items) => {
+      const ops = items.map(({ c, id, data }) => ({ type: 'set', c, id, data, n: ++count.current }))
+      const paths = ops.map((op) => `${op.c}/${op.id}`)
+      ops.forEach((op) => dispatch({ type: 'send', op }))
+      const run = Promise.all(paths.map((p) => chains.current[p]))
+        .then(() => backend.saveMany(items))
+        .then(
+          (rows) => {
+            const byPath = Object.fromEntries(rows.map((row) => [`${row.collection}/${row.id}`, row]))
+            ops.forEach((op, i) => dispatch({ type: 'sent', op, row: byPath[paths[i]] }))
+            return true
+          },
+          () => {
+            ops.forEach((op) => dispatch({ type: 'failed', op }))
+            notify('Could not save. Check your connection and try again')
+            return false
+          },
+        )
+      paths.forEach((p) => (chains.current[p] = run))
+      return run
+    }
     // `item` is the document being removed, so Undo can put it back.
     const remove = async (c, item, text = 'Deleted') => {
       if (await del(c, item.id)) notify(text, () => save(c, item.id, item))
     }
-    return { save, patch, del, remove }
+    return { save, saveMany, patch, del, remove }
   }, [backend, notify])
 
   const value = useMemo(

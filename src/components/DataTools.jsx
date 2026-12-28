@@ -41,6 +41,7 @@ export function DataTools() {
   // The next person on this device should not get your alerts.
   async function signOut() {
     await turnOff().catch(() => {})
+    for (const key of Object.keys(localStorage)) if (key.startsWith('planner:plan:')) localStorage.removeItem(key)
     await supabase.auth.signOut({ scope: 'local' })
   }
 
