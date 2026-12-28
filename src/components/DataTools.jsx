@@ -7,7 +7,7 @@ import { parseBackup } from '../lib/state.js'
 import { useStore } from '../lib/store.jsx'
 import { Button } from './ui.jsx'
 
-const COUNTS = [['tasks', 'tasks and exams'], ['projects', 'projects'], ['ideas', 'ideas'], ['trips', 'trips'], ['spends', 'money entries'], ['diary', 'diary days'], ['classes', 'weekly classes']]
+const COUNTS = [['tasks', 'task or exam', 'tasks and exams'], ['projects', 'project', 'projects'], ['ideas', 'idea', 'ideas'], ['trips', 'trip', 'trips'], ['spends', 'money entry', 'money entries'], ['diary', 'diary day', 'diary days'], ['classes', 'weekly class', 'weekly classes']]
 
 export function DataTools() {
   const { data, ready, save, notify } = useStore()
@@ -49,7 +49,7 @@ export function DataTools() {
     <section>
       <h2>Your data</h2>
       <p className="mb-3 text-mute">
-        {ready ? COUNTS.map(([c, word]) => `${list(data[c]).length} ${word}`).join(', ') : 'Loading'}
+        {ready ? COUNTS.map(([c, one, many]) => [list(data[c]).length, one, many]).map(([n, one, many]) => `${n} ${n === 1 ? one : many}`).join(', ') : 'Loading'}
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <Button onClick={download} disabled={!ready}>Download backup</Button>

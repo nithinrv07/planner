@@ -32,7 +32,7 @@ export function PhoneWidget() {
       </ol>
       <p className="text-sm text-mute">
         Google decides when to refresh, so a change can take up to a day to show. Anyone with the link can see these titles and dates, so keep it private. Notes, money and diary are never in it.{' '}
-        <button className="min-h-8 underline" disabled={busy} onClick={() => link(true)}>Make a new link</button>
+        <button className="block min-h-11 underline" disabled={busy} onClick={() => link(true)}>Make a new link</button>
       </p>
     </section>
   )

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useDialog } from '../components/ItemDialog.jsx'
 import { Mic } from '../components/Mic.jsx'
 import { Progress, ProjectActions } from '../components/ProjectPage.jsx'
-import { Button, Empty, Heading, Item, List, Tag } from '../components/ui.jsx'
+import { Button, Chips, Empty, Heading, Item, List, Tag } from '../components/ui.jsx'
 import { isActive, list, matchingIdeas, projectType, results, resumeText, upcomingDates } from '../lib/calc.js'
 import { KINDS, RESULTS, statusesFor } from '../lib/constants.js'
 import { ago } from '../lib/check.js'
@@ -34,99 +34,94 @@ function AddLine({ label, placeholder, onAdd, long }) {
   )
 }
 
-function PlanBox({ p, go }) {
-  const { data, now } = useStore()
-  if (!planOf(data, p.id)) return <Button look="card" onClick={() => go(`plan/${p.id}`)} aria-label={`Upload a plan for ${p.name}`}>Upload your plan</Button>
-  const n = projectNumbers(p, projectTasks(data, p.id), now)
-  return (
-    <div className="grid gap-2">
-      <Progress numbers={n} />
-      {p.checked && <p className="-mt-1 text-sm text-mute">Checked {ago(p.checked.at)}</p>}
-      <Button look="card" onClick={() => go(`plan/${p.id}`)} aria-label={`Open the project page of ${p.name}`}>Open project page</Button>
-    </div>
-  )
-}
-
 function Card({ p, go }) {
-  const { data, now, patch, notify } = useStore()
-  const dates = (p.dates || []).filter((d) => isDate(d.date))
+  const { data, now, patch } = useStore()
+  const [open, setOpen] = useState('') // which part is open: checklist, notes or more
+  const next = upcomingDates(p, now).sort((a, b) => a.date.localeCompare(b.date))[0]
+  const others = (p.dates || []).filter((d) => isDate(d.date) && d !== next)
   const checks = p.checklist || []
   const ideas = matchingIdeas(p, data)
   const details = [['Team', p.team], ['Problem', p.problem], ['Files needed', p.files]].filter((x) => x[1])
   const link = /^https:\/\//.test(p.link || '') && p.link
+  const hasPlan = !!planOf(data, p.id)
   const update = (fields) => patch('projects', p.id, { updated: now, ...fields })
   const check = (i) => update({ checklist: checks.map((c, j) => (j === i ? { ...c, d: !c.d } : c)) })
   const addCheck = (t) => update({ checklist: [...checks, { t, d: false }] })
   const addNote = (t) => update({ notes: [p.notes, `${fmt(now)}: ${t}`].filter(Boolean).join('\n') })
+  const parts = { checklist: checks.length ? `Checklist ${checks.filter((c) => c.d).length}/${checks.length}` : 'Checklist', notes: 'Notes', more: 'More' }
 
   return (
     <article className={`tone-${projectType(p)} overflow-hidden rounded-3xl bg-soft`}>
-      <header className="bg-(--c) px-4.5 py-4 text-(--t)">
-        <p className="text-sm">{[KINDS[p.kind] || 'Project', p.kind !== 'hackathon' && p.status !== 'active' && statusesFor(p.kind)[p.status]].filter(Boolean).join(', ')}</p>
-        <h3 className="text-[22px] wrap-anywhere"><button className="min-h-11 text-left underline decoration-2 underline-offset-4" onClick={() => go(`plan/${p.id}`)}>{p.name}</button></h3>
-      </header>
+      <button className="flex w-full items-center gap-3 bg-(--c) px-4.5 py-3 text-left text-(--t)" onClick={() => go(`plan/${p.id}`)} aria-label={`Open the project page of ${p.name}`}>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm">{[KINDS[p.kind] || 'Project', p.kind !== 'hackathon' && p.status !== 'active' && statusesFor(p.kind)[p.status]].filter(Boolean).join(', ')}</span>
+          <strong role="heading" aria-level="2" className="block font-head text-[22px] leading-tight wrap-anywhere">{p.name}</strong>
+        </span>
+        <svg viewBox="0 0 24 24" className="w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+      </button>
       <div className="grid gap-2.5 px-4.5 py-3.5 wrap-anywhere">
         {p.kind === 'hackathon' && <ProjectActions p={p} look="card" />}
-        <PlanBox p={p} go={go} />
-        {dates.length ? (
-          <dl className="grid gap-1.5">
-            {dates.map((d, i) => (
-              <div key={i} className="flex justify-between gap-2.5">
-                <dt className="font-semibold">{d.label || 'Date'}</dt>
-                <dd className="text-right">
-                  {fmt(d.date)}{isDate(d.end) && ` to ${fmt(d.end)}`}
-                  <span className="block text-sm text-mute">{(d.end || d.date) < now ? 'Passed' : relative(Math.max(0, daysBetween(now, d.date)))}</span>
-                </dd>
+        {hasPlan && (
+          <div>
+            <Progress numbers={projectNumbers(p, projectTasks(data, p.id), now)} />
+            {p.checked && <p className="text-sm text-mute">Checked {ago(p.checked.at)}</p>}
+          </div>
+        )}
+        {next && <DateLine d={next} now={now} />}
+        {p.next && <p><strong className="font-semibold">Next:</strong> {p.next}{isDate(p.nextDate) && `, by ${fmt(p.nextDate)}`}</p>}
+        <div className="flex flex-wrap gap-2">
+          {Object.entries(parts).map(([k, label]) => (
+            <Button key={k} look={open === k ? 'dark' : 'card'} className="px-3.5!" aria-expanded={open === k} aria-label={`${label} of ${p.name}`} onClick={() => setOpen(open === k ? '' : k)}>{label}</Button>
+          ))}
+        </div>
+        {open === 'checklist' && (
+          <div>
+            {checks.map((c, i) => (
+              <div key={i} className="flex items-center gap-1">
+                <label className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2.5 py-1">
+                  <input type="checkbox" className="size-5.5 shrink-0 accent-ink" checked={!!c.d} onChange={() => check(i)} />
+                  <span className={`min-w-0 ${c.d ? 'line-through opacity-65' : ''}`}>{c.t}</span>
+                </label>
+                {c.d && (
+                  <button className="min-h-11 px-2 text-sm underline" aria-label={`Remove ${c.t}`} onClick={() => update({ checklist: checks.filter((_, j) => j !== i) })}>
+                    Remove
+                  </button>
+                )}
               </div>
             ))}
-          </dl>
-        ) : (
-          <p className="text-mute">No dates yet</p>
+            <AddLine label={`Add to the checklist of ${p.name}`} placeholder="Something to do" onAdd={addCheck} />
+          </div>
         )}
-        <div>
-          <strong className="font-semibold">Next step</strong>
-          <p>{p.next ? `${p.next}${isDate(p.nextDate) ? `, by ${fmt(p.nextDate)}` : ''}` : <span className="text-mute">Not set</span>}</p>
-        </div>
-        <details>
-          <summary className="min-h-8 font-semibold">Checklist{checks.length > 0 && `, ${checks.filter((c) => c.d).length} of ${checks.length}`}</summary>
-          {checks.map((c, i) => (
-            <div key={i} className="flex items-center gap-1">
-              <label className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2.5 py-1">
-                <input type="checkbox" className="size-5.5 shrink-0 accent-ink" checked={!!c.d} onChange={() => check(i)} />
-                <span className={`min-w-0 ${c.d ? 'line-through opacity-65' : ''}`}>{c.t}</span>
-              </label>
-              {c.d && (
-                <button className="min-h-11 px-2 text-sm underline" aria-label={`Remove ${c.t}`} onClick={() => update({ checklist: checks.filter((_, j) => j !== i) })}>
-                  Remove
-                </button>
-              )}
-            </div>
-          ))}
-          <AddLine label={`Add to the checklist of ${p.name}`} placeholder="Something to do" onAdd={addCheck} />
-        </details>
-        <details>
-          <summary className="min-h-8 font-semibold">Notes and ideas</summary>
-          {p.notes && <p className="whitespace-pre-wrap">{p.notes}</p>}
-          <AddLine long label={`Add a note to ${p.name}`} placeholder="An idea to improve it, or anything to remember" onAdd={addNote} />
-        </details>
-        {(details.length > 0 || link) && (
-          <details>
-            <summary className="min-h-8 font-semibold">Details</summary>
+        {open === 'notes' && (
+          <div>
+            {p.notes && <p className="whitespace-pre-wrap">{p.notes}</p>}
+            <AddLine long label={`Add a note to ${p.name}`} placeholder="An idea to improve it, or anything to remember" onAdd={addNote} />
+          </div>
+        )}
+        {open === 'more' && (
+          <div className="grid gap-2.5">
+            {others.map((d, i) => <DateLine key={i} d={d} now={now} />)}
             {details.map(([k, v]) => <p key={k} className="whitespace-pre-wrap"><strong className="font-semibold">{k}:</strong> {v}</p>)}
-            {link && <a className="inline-block py-2 underline" href={link} target="_blank" rel="noopener">Open the link</a>}
-          </details>
+            {ideas.length > 0 && <p><strong className="font-semibold">Your matching ideas:</strong> {ideas.map((i) => i.text).join('; ')}</p>}
+            {link && <a className="inline-flex min-h-11 items-center underline" href={link} target="_blank" rel="noopener">Open the link</a>}
+            {p.kind !== 'hackathon' && <ProjectActions p={p} look="card" />}
+            {!hasPlan && <Button look="card" onClick={() => go(`plan/${p.id}`)} aria-label={`Upload a plan for ${p.name}`}>Upload your plan</Button>}
+          </div>
         )}
-        {ideas.length > 0 && <p><strong className="font-semibold">Your matching ideas:</strong> {ideas.map((i) => i.text).join('; ')}</p>}
-        <Button
-          look="card"
-          onClick={async () => (await update({})) && notify('Marked as worked on today')}
-        >
-          I worked on this today
-        </Button>
       </div>
     </article>
   )
 }
+
+const DateLine = ({ d, now }) => (
+  <p className="flex justify-between gap-2.5">
+    <strong className="font-semibold">{d.label || 'Date'}</strong>
+    <span className="text-right">
+      {fmt(d.date)}{isDate(d.end) && ` to ${fmt(d.end)}`}
+      <span className="text-sm text-mute">, {(d.end || d.date) < now ? 'passed' : relative(Math.max(0, daysBetween(now, d.date))).toLowerCase()}</span>
+    </span>
+  </p>
+)
 
 function Results() {
   const { data, notify } = useStore()
@@ -176,13 +171,7 @@ export default function Projects({ go }) {
           <Button look="dark" onClick={() => add('project')}>Add project</Button>
         </div>
       </Heading>
-      <div className="mb-3.5 flex flex-wrap gap-2">
-        {Object.entries({ all: 'All', ...KINDS }).map(([k, t]) => (
-          <button key={k} aria-pressed={kind === k} onClick={() => setKind(k)} className="min-h-11 rounded-full bg-soft px-3.5 font-semibold aria-pressed:bg-ink aria-pressed:text-bg">
-            {t}
-          </button>
-        ))}
-      </div>
+      <Chips label="Kind of project" of={{ all: 'All', ...KINDS }} value={kind} onPick={setKind} />
       {shown.length ? (
         <div className="grid items-start gap-3.5 sm:grid-cols-[repeat(auto-fill,minmax(330px,1fr))]">
           {shown.map((p) => <Card key={p.id} p={p} go={go} />)}

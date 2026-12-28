@@ -67,6 +67,8 @@
 @layer components {
   .welcome { animation: welcome-open .5s cubic-bezier(.3, 0, .2, 1); }
   .welcome-line { animation: welcome-rise .45s .14s cubic-bezier(.2, .9, .3, 1) backwards; }
+  .chips { scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
   .slide-1 { animation: slide .22s ease-out; --from: 40px; }
   .slide--1 { animation: slide .22s ease-out; --from: -40px; }
   @keyframes slide { from { opacity: 0; transform: translateX(var(--from)); } }

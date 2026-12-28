@@ -7,6 +7,9 @@ import { Button, Options } from './ui.jsx'
 const DialogContext = createContext(null)
 export const useDialog = () => useContext(DialogContext)
 
+// A project form starts short. These fields wait under "More details".
+const LATER = ['link', 'team', 'problem', 'files', 'checklist', 'tags', 'notes']
+
 // Field: [name, label, type, required or row columns]. An object as type is a set of choices.
 const FORMS = {
   task: {
@@ -166,6 +169,19 @@ function Rows({ legend, cols, value, onChange }) {
   )
 }
 
+// The dates to ask for first: only a day and a time for each.
+const FirstDates = ({ value, count, onChange }) =>
+  value.slice(0, count).map((r, i) => {
+    const set = (k) => (e) => onChange(value.map((x, j) => (j === i ? { ...x, [k]: e.target.value } : x)))
+    const label = r.label || 'Date'
+    return (
+      <div key={i} className="grid grid-cols-2 gap-2">
+        <label className="grid gap-1 font-semibold">{label}<input type="date" className="field font-normal" value={r.date ?? ''} onChange={set('date')} /></label>
+        <label className="grid gap-1 font-semibold">Time (optional)<input type="time" className="field font-normal" aria-label={`Time for ${label} (optional)`} value={r.time ?? ''} onChange={set('time')} /></label>
+      </div>
+    )
+  })
+
 function ItemForm({ kind, id, preset, message, ideaId, close }) {
   const store = useStore()
   const { data, now, save, saveMany, patch, del, remove, notify } = store
@@ -185,6 +201,9 @@ function ItemForm({ kind, id, preset, message, ideaId, close }) {
     const from = { ...(old || BLANK[kind]?.(now)), ...preset }
     return Object.fromEntries(form.fields.map(([name, , type]) => [name, toField(type, from[name])]))
   })
+  // A new project asks for its first dates only: registration and submission, or the deadline.
+  const first = base === 'project' && !id ? (kind === 'hackathon' ? 2 : 1) : 0
+  const more = useRef(null)
   const [error, setError] = useState(message || '')
   const [busy, setBusy] = useState(false)
   const set = (name, v) => setValues((s) => ({ ...s, [name]: v }))
@@ -225,27 +244,37 @@ function ItemForm({ kind, id, preset, message, ideaId, close }) {
   }
 
   const heading = base === 'budget' ? 'Monthly budget' : base === 'result' ? `Result of ${old.name}` : `${id ? 'Edit' : 'Add'} ${TITLE_OF[kind] || form.title}`
+  const isLater = (name) => base === 'project' && (LATER.includes(name) || (first > 0 && (['dates', 'next', 'nextDate'].includes(name) || (name === 'kind' && kind === 'hackathon'))))
+  const field = ([name, label, type, extra]) => {
+      if (type === 'rows') return <Rows key={name} legend={first ? 'Other dates' : label} cols={extra} value={values[name].slice(first)} onChange={(v) => set(name, [...values[name].slice(0, first), ...v])} />
+      const common = { className: 'field font-normal', value: values[name], required: extra === true, onChange: (e) => set(name, e.target.value) }
+      return (
+        <label key={name} className="grid gap-1 font-semibold">
+          {label}
+          {typeof type === 'object' ? (
+            <select {...common}>
+              <Options of={type} />
+            </select>
+          ) : type === 'area' || type === 'lines' ? (
+            <textarea rows="3" {...common} />
+          ) : (
+            <input {...inputProps(type)} {...common} />
+          )}
+        </label>
+      )
+  }
   return (
-    <form onSubmit={submit} className="grid gap-3.5">
+    // A mistake under "More details" has to be seen before the browser can point at it
+    <form onSubmit={submit} onInvalidCapture={(e) => more.current?.contains(e.target) && (more.current.open = true)} className="grid gap-3.5">
       <h2 id="dialog-title">{heading}</h2>
-      {form.fields.map(([name, label, type, extra]) => {
-        if (type === 'rows') return <Rows key={name} legend={label} cols={extra} value={values[name]} onChange={(v) => set(name, v)} />
-        const common = { className: 'field font-normal', value: values[name], required: extra === true, onChange: (e) => set(name, e.target.value) }
-        return (
-          <label key={name} className="grid gap-1 font-semibold">
-            {label}
-            {typeof type === 'object' ? (
-              <select {...common}>
-                <Options of={type} />
-              </select>
-            ) : type === 'area' || type === 'lines' ? (
-              <textarea rows="3" {...common} />
-            ) : (
-              <input {...inputProps(type)} {...common} />
-            )}
-          </label>
-        )
-      })}
+      {form.fields.filter(([name]) => !isLater(name)).map(field)}
+      {first > 0 && <FirstDates value={values.dates} count={first} onChange={(v) => set('dates', v)} />}
+      {base === 'project' && (
+        <details ref={more}>
+          <summary className="min-h-11 py-2.5 font-semibold">More details</summary>
+          <div className="grid gap-3.5 pt-1">{form.fields.filter(([name]) => isLater(name)).map(field)}</div>
+        </details>
+      )}
       <p role="alert" className="font-semibold">{error}</p>
       <div className="flex flex-wrap gap-2">
         <Button type="submit" look="dark" disabled={busy}>{busy ? 'Saving' : 'Save'}</Button>

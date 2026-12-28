@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Button, DaysLeft, Empty, Heading, Item, List } from '../components/ui.jsx'
+import { Button, Chips, DaysLeft, Empty, Heading, Item, List } from '../components/ui.jsx'
 import { supabase } from '../lib/backend.js'
 import { checkout, checkoutProject } from '../lib/calc.js'
 import { fmtFull } from '../lib/dates.js'
@@ -40,7 +40,7 @@ function Find({ find: x }) {
         <p className="text-sm text-mute">{facts.filter(Boolean).join(' · ')}</p>
         {x.about && (
           <details>
-            <summary className="min-h-8">Read more</summary>
+            <summary className="min-h-11 py-2.5">Read more</summary>
             <p className="wrap-anywhere">{x.about}</p>
           </details>
         )}
@@ -77,7 +77,7 @@ function Connect() {
   const on = !!link.last_at
   return (
     <details open={!on} className="mb-4 rounded-[28px] bg-soft p-5.5">
-      <summary className="min-h-8 font-semibold">
+      <summary className="min-h-11 py-2.5 font-semibold">
         {on ? `Gmail last checked ${new Date(link.last_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}` : 'Connect Gmail'}
       </summary>
       <p className="mt-2">Do this once, on a laptop, signed in to the Google account that gets your college mail.</p>
@@ -100,18 +100,12 @@ export default function CheckOut() {
   const of = (k) => (k === 'all' ? all : all.filter((x) => x.kind === k))
   const shown = of(show)
   return (
-    <div className="grid gap-8">
+    <div className="grid grid-cols-1 gap-8">
       <section>
         <Heading title={<h1 className="text-[34px]">Check out</h1>} />
         <p className="mb-3 text-mute">Hackathons and contests from your college mail, closing soonest first. Closed ones leave by themselves.</p>
         <Connect />
-        <div className="mb-3.5 flex flex-wrap gap-2">
-          {Object.entries(FILTERS).map(([k, label]) => (
-            <button key={k} aria-pressed={show === k} onClick={() => setShow(k)} className="min-h-11 rounded-full bg-soft px-3.5 font-semibold aria-pressed:bg-ink aria-pressed:text-bg">
-              {label} {of(k).length}
-            </button>
-          ))}
-        </div>
+        <Chips label="Kind" of={Object.fromEntries(Object.entries(FILTERS).map(([k, t]) => [k, `${t} ${of(k).length}`]))} value={show} onPick={setShow} />
         {shown.length ? <List>{shown.map((x) => <Find key={x.id} find={x} />)}</List> : <Empty ready={ready}>Nothing to check out right now.</Empty>}
       </section>
     </div>

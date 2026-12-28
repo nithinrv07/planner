@@ -20,6 +20,25 @@ export const Tag = ({ tone, children }) => (
   <span className={`tone-${tone} inline-block rounded-lg bg-(--c) px-2 text-sm font-semibold whitespace-nowrap text-(--t)`}>{children}</span>
 )
 
+// One row of filters. On a phone it slides sideways to the screen edge, on a laptop it wraps.
+export const Chips = ({ of, value, onPick, label }) => (
+  <div role="group" aria-label={label} className="chips -mx-4 mb-3.5 flex gap-2 overflow-x-auto px-4 py-1 md:mx-0 md:flex-wrap md:px-0">
+    {Object.entries(of).map(([k, text]) => (
+      <button
+        key={k}
+        aria-pressed={value === k}
+        onClick={(e) => {
+          e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'center' })
+          onPick(k)
+        }}
+        className="min-h-11 shrink-0 rounded-full bg-soft px-3.5 font-semibold whitespace-nowrap aria-pressed:bg-ink aria-pressed:text-bg"
+      >
+        {text}
+      </button>
+    ))}
+  </div>
+)
+
 export const List = ({ className = '', children }) => (
   <ul className={`divide-y-[1.5px] divide-line border-y-[1.5px] border-line ${className}`}>{children}</ul>
 )

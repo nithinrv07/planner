@@ -55,10 +55,10 @@ export default function Ideas() {
   }
 
   return (
-    <div className="grid gap-8">
+    <div className="grid grid-cols-1 gap-8">
       <section className="rounded-[28px] bg-idea p-6 text-on">
         <h1 className="mb-3 text-[clamp(32px,5vw,42px)]">Catch the idea first</h1>
-        <QuickAdd mic label="New idea" placeholder="One line is enough. Add #tags if you like" action="Save idea" onAdd={add} />
+        <QuickAdd mic label="New idea" placeholder="One line is enough. Add #tags if you like" action="Save idea" short="Save" onAdd={add} />
       </section>
       {review.length > 0 && (
         <section>

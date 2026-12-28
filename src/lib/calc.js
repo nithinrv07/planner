@@ -162,10 +162,10 @@ export function parseIdea(line) {
 /* ---------- needs attention ---------- */
 export function attention(data, now) {
   const out = []
-  const push = (type, title, sub, kind, id) => out.push({ type, title, sub, kind, id })
+  const push = (type, title, sub, kind, id, tag) => out.push({ type, title, sub, kind, id, tag })
 
   for (const { a, b, date, before } of clashes(events(data, now), now))
-    push('hack', before ? `Tight dates, ${fmtFull(date)}` : `Clash on ${fmtFull(date)}`, before ? `${a.title} is the day before ${b.title}` : `${a.title} and ${b.title}`, a.kind, a.id)
+    push('hack', before ? `Tight dates, ${fmtFull(date)}` : `Clash on ${fmtFull(date)}`, before ? `${a.title} is the day before ${b.title}` : `${a.title} and ${b.title}`, a.kind, a.id, 'Clash')
 
   for (const t of list(data.trips)) {
     if (t.status !== 'book') continue

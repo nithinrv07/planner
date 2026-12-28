@@ -3,7 +3,7 @@ import { Mic } from './Mic.jsx'
 import { Button } from './ui.jsx'
 
 // `onAdd(text)` resolves to true once saved. The text stays put if saving fails.
-export function QuickAdd({ label, placeholder, action, onAdd, mic }) {
+export function QuickAdd({ label, placeholder, action, short, onAdd, mic }) {
   const [text, setText] = useState('')
   async function submit(e) {
     e.preventDefault()
@@ -21,8 +21,8 @@ export function QuickAdd({ label, placeholder, action, onAdd, mic }) {
         onChange={(e) => setText(e.target.value)}
       />
       {mic && <Mic label={label} look="glass" onText={(t) => setText((old) => `${old.trimEnd()} ${t}`.trim())} />}
-      <Button type="submit" look="onDark">
-        {action}
+      <Button type="submit" look="onDark" aria-label={short && action}>
+        {short || action}
       </Button>
     </form>
   )

@@ -12,6 +12,7 @@ function Entry({ day }) {
   const { data, save, ready } = useStore()
   const [draft, setDraft] = useState(() => localStorage.getItem(draftKey(day)))
   const [status, setStatus] = useState('')
+  const [open, setOpen] = useState(false) // stays small until it is tapped
   const latest = useRef(draft)
   const timer = useRef()
 
@@ -47,12 +48,13 @@ function Entry({ day }) {
   return (
     <>
       <textarea
-        className="field min-h-44 resize-y border-transparent text-[17px]"
+        className={`field resize-y border-transparent text-[17px] [field-sizing:content] ${open ? 'min-h-44' : 'max-h-36 min-h-14'}`}
         aria-label="Diary entry"
         placeholder="What did you do today? Tamil, English or both."
         value={text}
         disabled={!ready}
         onChange={(e) => write(e.target.value)}
+        onFocus={() => setOpen(true)}
         onBlur={flush}
       />
       <div className="mt-2 flex flex-wrap items-center justify-between gap-3 text-sm text-mute">

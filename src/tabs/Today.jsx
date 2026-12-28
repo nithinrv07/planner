@@ -3,7 +3,7 @@ import { ClassList, StudyList } from '../components/StudyParts.jsx'
 import { Diary } from '../components/Diary.jsx'
 import { useDialog } from '../components/ItemDialog.jsx'
 import { QuickAdd } from '../components/QuickAdd.jsx'
-import { Button, CalendarLink, DaysLeft, Empty, Heading, Item, List, Tag, When } from '../components/ui.jsx'
+import { Button, DaysLeft, Empty, Heading, Item, List, Tag, When } from '../components/ui.jsx'
 import { attention, classesOn, dropTask, events, isRepeating, isTaskDone, lastDay, list, money, rupees, studyPlan, tickPatch, todayTasks } from '../lib/calc.js'
 import { HOLIDAYS, TYPES } from '../lib/constants.js'
 import { addDays, daysBetween, fmt, fmtFull, fmtLong } from '../lib/dates.js'
@@ -143,7 +143,7 @@ export default function Today({ go }) {
   const study = studyPlan(data, now).find((p) => p.day === now)?.items || []
 
   return (
-    <div className="grid gap-8">
+    <div className="grid grid-cols-1 gap-8">
       <div className="grid gap-3.5 md:grid-cols-[1.5fr_1fr]">
         <DayPanel go={go} />
         <div className="grid grid-cols-2 gap-3.5 md:grid-cols-1 md:grid-rows-2">
@@ -157,6 +157,12 @@ export default function Today({ go }) {
       </div>
       <div className="grid gap-8 md:grid-cols-2">
         <section>
+          <Heading title="Classes today"><Button onClick={() => go('study')}>Timetable</Button></Heading>
+          {classes.length ? <ClassList classes={classes} live /> : (
+            <Empty ready={ready}>{!list(data.classes).length ? 'Add your timetable to see your classes here.' : HOLIDAYS[now] ? `Holiday: ${HOLIDAYS[now]}` : 'No classes today.'}</Empty>
+          )}
+        </section>
+        <section>
           <Heading title="Next deadlines" />
           {deadlines.length ? (
             <List>
@@ -166,7 +172,6 @@ export default function Today({ go }) {
                   <div className="min-w-0 flex-1">
                     <strong className="font-semibold wrap-anywhere">{e.title}</strong>
                     <When event={e} />
-                    <CalendarLink event={e} />
                   </div>
                   {e.page ? <Button onClick={() => go(e.page)} aria-label={`Open ${e.title}`}>Open</Button> : <Button onClick={() => edit(e.kind, e.id)} aria-label={`Edit ${e.title}`}>Edit</Button>}
                 </Item>
@@ -182,7 +187,7 @@ export default function Today({ go }) {
             <List>
               {alerts.slice(0, all ? undefined : 4).map((a, i) => (
                 <Item key={i}>
-                  <Tag tone={a.type}>{TYPES[a.type] || 'Ideas'}</Tag>
+                  <Tag tone={a.type}>{a.tag || TYPES[a.type] || 'Ideas'}</Tag>
                   <div className="min-w-0 flex-1">
                     <strong className="font-semibold wrap-anywhere">{a.title}</strong>
                     <p className="text-sm wrap-anywhere text-mute">{a.sub}</p>
@@ -195,14 +200,6 @@ export default function Today({ go }) {
             <Empty ready={ready}>Nothing needs you right now.</Empty>
           )}
           {alerts.length > 4 && !all && <Button className="mt-2.5" onClick={() => setAll(true)}>Show {alerts.length - 4} more</Button>}
-        </section>
-      </div>
-      <div className="grid gap-8 md:grid-cols-2">
-        <section>
-          <Heading title="Classes today"><Button onClick={() => go('study')}>Timetable</Button></Heading>
-          {classes.length ? <ClassList classes={classes} live /> : (
-            <Empty ready={ready}>{!list(data.classes).length ? 'Add your timetable to see your classes here.' : HOLIDAYS[now] ? `Holiday: ${HOLIDAYS[now]}` : 'No classes today.'}</Empty>
-          )}
         </section>
         <section>
           <Heading title="Study today"><Button onClick={() => go('study', 'plan')}>Study plan</Button></Heading>

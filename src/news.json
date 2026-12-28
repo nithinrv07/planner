@@ -1,5 +1,14 @@
 [
   {
+    "id": 2,
+    "items": [
+      "Add a hackathon with just its name and two dates",
+      "Shorter Today page and project cards",
+      "Tap a money entry to change it",
+      "The plus button moves out of the way while you scroll"
+    ]
+  },
+  {
     "id": 1,
     "items": [
       "This popup: it tells you when the planner has an update",

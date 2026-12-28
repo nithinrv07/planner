@@ -56,7 +56,7 @@ function Name() {
 
 export default function Settings() {
   return (
-    <div className="grid gap-10">
+    <div className="grid grid-cols-1 gap-10">
       <h1 className="-mb-4 text-[34px]">Settings</h1>
       <Name />
       <Appearance />

@@ -61,7 +61,7 @@ function Exam({ exam: e }) {
         <h3 className="wrap-anywhere">{e.title}</h3>
         <p className="text-sm text-mute">{fmtFull(e.date)}</p>
         <details>
-          <summary className="min-h-8 font-semibold">{units.length ? `Units, ${units.filter((u) => u.d).length} of ${units.length} done` : 'Add units'}</summary>
+          <summary className="min-h-11 py-2.5 font-semibold">{units.length ? `Units, ${units.filter((u) => u.d).length} of ${units.length} done` : 'Add units'}</summary>
           {units.map((u, i) => (
             <div key={i} className="flex items-center gap-1">
               <Unit done={u.d} onTick={() => tick(e, i)}>{u.t}</Unit>

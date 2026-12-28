@@ -72,7 +72,7 @@ export default function Money() {
   }
 
   return (
-    <div className="grid gap-8">
+    <div className="grid grid-cols-1 gap-8">
       <section className="rounded-[28px] bg-money p-6 text-on">
         <p className="font-semibold">Safe to spend today</p>
         <h1 className="mt-0.5 mb-1 text-[clamp(48px,9vw,72px)]">{m.hasBudget ? rupees(m.safe) : '₹'}</h1>
@@ -82,7 +82,7 @@ export default function Money() {
             : m.safe < 0 ? `You have gone past today's share by ${rupees(-m.safe)}. Tomorrow's number will shrink to match.`
             : `${rupees(m.spentToday)} spent today. ${m.daysLeft} day${m.daysLeft === 1 ? '' : 's'} left this month, counting today.`}
         </p>
-        <QuickAdd mic label="New spend" placeholder="120 lunch, or bus ku 40 rupees" action="Add spend" onAdd={add} />
+        <QuickAdd mic label="New spend" placeholder="120 lunch, or bus ku 40 rupees" action="Add spend" short="Add" onAdd={add} />
       </section>
       <ThisMonth m={m} />
       <div className="grid gap-8 md:grid-cols-2">
@@ -116,22 +116,20 @@ export default function Money() {
             <Button onClick={() => setOffset(offset + 1)} aria-label="Next month">Next</Button>
           </div>
         </Heading>
+        {shown.length > 0 && <p className="-mt-2 mb-2 text-sm text-mute">Tap an entry to change it.</p>}
         {shown.length ? (
           <List>
             {shown.map((s) => (
-              <Item key={s.id} className="flex-wrap">
-                <div className="min-w-35 flex-1">
-                  <strong className="font-semibold wrap-anywhere">{s.note}</strong>
-                  <p className="text-sm text-mute">{fmt(s.date)}{detail(s)}</p>
-                </div>
-                {s.kind === 'out' && (
-                  <select className="field w-auto" aria-label={`Category for ${s.note}`} value={s.cat || 'Other'} onChange={(e) => patch('spends', s.id, { cat: e.target.value })}>
-                    {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
-                  </select>
-                )}
+              <Item key={s.id} className="py-0!">
+                <button className="flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2 text-left" onClick={() => edit('spend', s.id)}>
+                  <span className="min-w-0 flex-1">
+                    <span className="sr-only">Edit </span>
+                    <strong className="block font-semibold wrap-anywhere">{s.note}</strong>
+                    <span className="block text-sm text-mute">{fmt(s.date)}{s.kind === 'out' && `, ${s.cat || 'Other'}`}{detail(s)}</span>
+                  </span>
+                  <strong>{s.kind === 'in' && '+'}{rupees(s.amount)}</strong>
+                </button>
                 {s.kind === 'lent' && !s.settled && <Button onClick={() => patch('spends', s.id, { settled: true })}>Paid back</Button>}
-                <strong>{s.kind === 'in' && '+'}{rupees(s.amount)}</strong>
-                <Button onClick={() => edit('spend', s.id)} aria-label={`Edit ${s.note}`}>Edit</Button>
               </Item>
             ))}
           </List>

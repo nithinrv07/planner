@@ -4,7 +4,7 @@ import { ARCHIVE } from '../lib/constants.js'
 import { fmt, isDate } from '../lib/dates.js'
 import { useStore } from '../lib/store.jsx'
 import { useDialog } from './ItemDialog.jsx'
-import { Button, Empty, Heading, Item, List, Tag } from './ui.jsx'
+import { Button, Chips, Empty, Heading, Item, List, Tag } from './ui.jsx'
 
 const PAGE = 30
 const when = (d) => fmt(d, { day: 'numeric', month: 'short', year: 'numeric' })
@@ -29,13 +29,7 @@ export function Archive() {
         <input type="search" className="field max-w-55" aria-label="Search the archive" placeholder="Search" value={q} onChange={(e) => { setQ(e.target.value); setSize(PAGE) }} />
       </Heading>
       <p className="mb-3 text-mute">Everything finished, dropped or past. Nothing here sends alerts.</p>
-      <div className="mb-3.5 flex flex-wrap gap-2">
-        {Object.entries({ all: ['All'], ...ARCHIVE }).map(([k, [label]]) => (
-          <button key={k} aria-pressed={group === k} onClick={() => { setGroup(k); setSize(PAGE) }} className="min-h-11 rounded-full bg-soft px-3.5 font-semibold aria-pressed:bg-ink aria-pressed:text-bg">
-            {label} {count(k)}
-          </button>
-        ))}
-      </div>
+      <Chips label="Kind of item" of={Object.fromEntries(Object.entries({ all: ['All'], ...ARCHIVE }).map(([k, [t]]) => [k, `${t} ${count(k)}`]))} value={group} onPick={(k) => { setGroup(k); setSize(PAGE) }} />
       {found.length ? (
         <List>
           {found.slice(0, size).map((x) => (
@@ -46,7 +40,7 @@ export function Archive() {
                 <p className="text-sm text-mute">{[x.sub, isDate(x.date) && when(x.date)].filter(Boolean).join(', ')}</p>
                 {x.text && (
                   <details>
-                    <summary className="min-h-8">Read</summary>
+                    <summary className="min-h-11 py-2.5">Read</summary>
                     <p className="wrap-anywhere whitespace-pre-wrap">{x.text}</p>
                   </details>
                 )}
