@@ -9,7 +9,11 @@
 //   checklist            [{ t, kind: 'code' | 'test', found, path, commit, note }]
 //   after                ids of the tasks that have to be finished first
 //   confirmed            the day you said that it works. A check may question that, not undo it
-//   blocked, blockedWhy, dropped (a date), source, override, overrideWhy
+//   said                 the day you said that a code task is built, until a check has seen the code
+//   began                the day you said that you started it
+//   override, overrideWhy  the day you corrected its status, and why. Checks leave that status alone
+//   okay                 questions you have answered: checklist texts, or FINISHED
+//   blocked, blockedWhy, dropped (a date), source
 import { list } from './calc.js'
 import { addDays, isDate } from './dates.js'
 
@@ -23,7 +27,7 @@ export const STATUS = { not_started: 'Not started', in_progress: 'In progress', 
 export const isDropped = (t) => !!t.dropped
 export const projectTasks = (data, id) => list(data.tasks).filter((t) => t.project === id && !isDropped(t))
 export const statusOf = (t) => t.status || (t.done ? 'verified' : 'not_started')
-const isBuilt = (t) => ['code_complete', 'verified'].includes(statusOf(t))
+export const isBuilt = (t) => ['code_complete', 'verified'].includes(statusOf(t))
 
 export const hasEffort = (t) => +t.effort > 0
 export const effortOf = (t) => (hasEffort(t) ? +t.effort : GUESS)
@@ -68,10 +72,15 @@ export const dueOf = (project, t) => [t.due, (project.milestones || []).find((m)
 export const hours = (h) => (h > 0 && h < 1 ? `${Math.max(1, Math.round(h * 60))} min` : `${Math.round(h * 10) / 10} h`)
 
 /* ---------- what you say about a task ---------- */
-export const confirmTask = (now) => ({ status: 'verified', confirmed: now })
-export const startTask = () => ({ status: 'in_progress' })
+const CLEAR = { confirmed: '', said: '', override: '', overrideWhy: '' }
+export const FINISHED = 'finished'
+export const confirmTask = (now) => ({ ...CLEAR, status: 'verified', confirmed: now })
+export const startTask = (now) => ({ ...CLEAR, status: 'in_progress', began: now })
+// "It is done" about a code task means that it is built. Tests or your own test make it 100%.
+export const finishTask = (t, now) => (t.code === false ? confirmTask(now) : { ...CLEAR, status: 'code_complete', said: now })
+export const correctTask = (status, why, now) => ({ ...CLEAR, status, overrideWhy: why, override: now, okay: [], ...(status === 'verified' && { confirmed: now }) })
 // Back to what the checklist proves.
-export const unconfirmTask = (t) => ({ status: t.code === false ? 'in_progress' : statusFromChecklist(t.checklist), confirmed: '' })
+export const unconfirmTask = (t) => ({ ...CLEAR, status: t.code === false ? 'in_progress' : statusFromChecklist(t.checklist) })
 
 // `now` is today's date in India.
 export function projectNumbers(project, allTasks, now) {
@@ -123,10 +132,12 @@ export function findLoop(tasks) {
 
 // The exact thing that is missing, not just the task's name.
 export function nextStep(t) {
+  const test = `Test it and confirm it works: ${t.title}`
+  if (statusOf(t) === 'code_complete' && (t.said || t.override)) return test
   const missing = (t.checklist || []).filter((i) => !i.found)
   const item = missing.find((i) => i.kind !== 'test') || missing[0]
   if (item) return item.t
-  return statusOf(t) === 'code_complete' ? `Test it and confirm it works: ${t.title}` : t.title
+  return statusOf(t) === 'code_complete' ? test : t.title
 }
 
 // The unfinished tasks that this one waits for. One that was dropped or deleted holds nothing up.

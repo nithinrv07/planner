@@ -1,9 +1,9 @@
 // The Check button. A check runs in short steps, each a request of its own, so no time limit
 // cuts it off. Its row in `checks` holds the state. Results are saved together at the very end,
 // so a check that fails leaves everything as it was.
-import { createClient } from '@supabase/supabase-js'
 import { AiError, MODELS, askJson } from '../server/ai.js'
-import { JUDGE, JUDGE_SCHEMA, PICK, PICK_SCHEMA, WHOLE, applyResults, batches, clean, isReadable, judgeText, needsFull, outline, pickText, readJudgement, readPick, toJudge } from '../server/check.js'
+import { EXTRA, EXTRA_SCHEMA, JUDGE, JUDGE_SCHEMA, PICK, PICK_SCHEMA, WHOLE, applyResults, batches, clean, isLogic, isReadable, isSubstantial, judgeText, needsFull, outline, pickText, readExtra, readJudgement, readPick, toJudge } from '../server/check.js'
+import { signedIn, withId } from '../server/db.js'
 import { GitError, changes, latest, parseRepo, readFile, repoInfo, testResult, tree } from '../server/github.js'
 import { CHECK_LIMIT } from '../src/lib/check.js'
 import { doNext, isDropped, projectNumbers } from '../src/lib/progress.js'
@@ -19,28 +19,9 @@ class Stop extends Error {
   }
 }
 
-function store(client, userId) {
-  const cols = 'collection,id,data,rev'
-  const ok = ({ data, error }) => {
-    if (error) throw Object.assign(new Error(error.message), { code: error.code })
-    return data
-  }
-  const mine = () => client.from('docs').select(cols).eq('user_id', userId)
-  return {
-    get: async (c, id) => ok(await mine().eq('collection', c).eq('id', id))[0],
-    of: async (c, project) => ok(await mine().eq('collection', c).eq('data->>project', project)),
-    insert: async (c, id, data) => ok(await client.from('docs').insert({ user_id: userId, collection: c, id, data }).select(cols))[0],
-    // Only if nobody changed the row in the meantime.
-    update: async (row, data) =>
-      ok(await client.from('docs').update({ data }).eq('user_id', userId).eq('collection', row.collection).eq('id', row.id).eq('rev', row.rev).select(cols))[0],
-    saveAll: async (rows) => ok(await client.from('docs').upsert(rows.map((r) => ({ user_id: userId, collection: r.collection, id: r.id, data: r.data }))).select(cols)),
-  }
-}
-
 async function inTurns(items, size, work) {
   for (let i = 0; i < items.length; i += size) await Promise.all(items.slice(i, i + size).map(work))
 }
-const withId = (rows) => rows.map((r) => ({ ...r.data, id: r.id }))
 
 async function start(db, projectId, full) {
   const project = await db.get('projects', projectId)
@@ -64,13 +45,14 @@ async function start(db, projectId, full) {
 
 const failed = ({ work: _, lock: __, ...c }, error) => ({ ...c, state: 'failed', error, ended: new Date().toISOString() })
 
-async function read(check, project, tasks) {
+async function read(check, project, tasks, last) {
   const repo = project.repo
   await repoInfo(repo) // still there, and still public
-  const sha = await latest(repo)
+  const { sha, at: pushed } = await latest(repo)
   const old = !check.full && project.checked?.sha
-  const base = { ...check, commit: sha, repo }
-  if (old === sha && !needsFull(tasks)) return { ...base, same: true, step: 'updating', done: 0, total: 0, work: { results: {} } }
+  const base = { ...check, commit: sha, pushed, repo }
+  const before = (last?.problems || []).filter((p) => p.kind === 'extra')
+  if (old === sha && !needsFull(tasks)) return { ...base, same: true, step: 'updating', done: 0, total: 0, work: { results: {}, extra: before } }
   const diff = old && !needsFull(tasks) ? await changes(repo, old, sha) : null
   const files = (await tree(repo, sha)).filter(isReadable)
   const sizes = new Map(files.map((f) => [f.path, f.size]))
@@ -83,6 +65,11 @@ async function read(check, project, tasks) {
     .filter((j) => j.items.length)
   const proofs = (id) => jobs.find((j) => j.id === id).items.map((i) => by.get(id).checklist[i].path).filter(Boolean)
 
+  // Code that no task explains is looked for in files that are new since the last check.
+  const known = new Set([...(project.known || []), ...(changed ? before.flatMap((p) => p.files) : [])])
+  const loose = Object.fromEntries(pool.filter((f) => isLogic(f.path) && !known.has(f.path)).slice(0, 300).map((f) => [f.path, f.size]))
+  const extra = changed ? before.filter((p) => p.files.some((f) => sizes.has(f))) : []
+
   let picked = null
   const models = [...MODELS]
   const size = pool.reduce((a, f) => a + f.size, 0)
@@ -93,11 +80,14 @@ async function read(check, project, tasks) {
     picked = readPick(await askJson({ system: PICK, text: pickText(jobs.map((j) => by.get(j.id)), pool, outlines), schema: PICK_SCHEMA, models, signal: AbortSignal.timeout(STEP_TIME), check: (v) => (Array.isArray(v?.tasks) ? [] : ['there is no list of tasks']) }), sizes)
   }
   const todo = batches(jobs, (id) => [...proofs(id), ...(picked ? picked[id] || [] : pool.map((f) => f.path))], sizes)
-  return { ...base, full: !changed, step: todo.length ? 'comparing' : 'updating', done: 0, total: todo.length, work: { todo, results: {}, models } }
+  const look = isSubstantial(Object.keys(loose), loose)
+  const total = todo.length + (look ? 1 : 0)
+  return { ...base, full: !changed, step: total ? 'comparing' : 'updating', done: 0, total, work: { todo, results: {}, extra, ...(look && { loose }), models } }
 }
 
 async function compare(check, tasks) {
   const { todo, results, models } = check.work
+  if (!todo.length) return lookForExtra(check, tasks)
   const live = new Map(tasks.map((t) => [t.id, t]))
   // A task may have been changed or removed since the check began.
   const jobs = todo[0].jobs.map((j) => ({ ...j, items: j.items.filter((i) => live.get(j.id)?.checklist?.[i]) })).filter((j) => j.items.length)
@@ -120,7 +110,29 @@ async function compare(check, tasks) {
       answer = usable // the second try failed. What the first one could not prove counts as not found
     }
   const judged = readJudgement(answer, jobs, tasks, files).results
-  return { ...check, step: todo.length > 1 ? 'comparing' : 'updating', done: check.done + 1, tries: 0, work: { todo: todo.slice(1), results: { ...results, ...judged }, models } }
+  return { ...check, step: todo.length > 1 || check.work.loose ? 'comparing' : 'updating', done: check.done + 1, tries: 0, work: { ...check.work, todo: todo.slice(1), results: { ...results, ...judged }, models } }
+}
+
+// Asks which features belong to no task. The check does not depend on it, so a missing answer does not fail it.
+async function lookForExtra(check, tasks) {
+  const { loose, results, models, extra } = check.work
+  const next = { ...check, step: 'updating', done: check.done + 1, tries: 0 }
+  const proofs = new Set([...tasks.flatMap((t) => t.checklist || []), ...Object.values(results).flatMap((r) => Object.values(r))].filter((i) => i.found).map((i) => i.path))
+  const sizes = Object.fromEntries(Object.entries(loose).filter(([p]) => !proofs.has(p)))
+  const paths = Object.keys(sizes)
+  let found = []
+  if (isSubstantial(paths, sizes))
+    try {
+      const outlines = {}
+      await inTurns(paths, 20, async (p) => (outlines[p] = outline(clean(p, await readFile(check.repo, check.commit, p)))))
+      const live = tasks.filter((t) => !isDropped(t)).map((t) => ({ ...t, checklist: t.checklist || [] }))
+      const answer = await askJson({ system: EXTRA, text: pickText(live, paths.map((path) => ({ path })), outlines), schema: EXTRA_SCHEMA, models, signal: AbortSignal.timeout(STEP_TIME), check: (v) => (Array.isArray(v?.features) ? [] : ['there is no list of features']) })
+      found = readExtra(answer, sizes).map((f) => ({ kind: 'extra', ...f }))
+    } catch (e) {
+      if (!(e instanceof AiError || e instanceof GitError)) throw e
+      console.error('looking for extra code failed', e.code)
+    }
+  return { ...next, work: { ...check.work, loose: null, extra: [...extra, ...found] } }
 }
 
 async function finish(db, row) {
@@ -138,13 +150,13 @@ async function finish(db, row) {
   const at = new Date().toISOString()
   const data = {
     ...check, state: 'done', step: 'done', ended: at, tests, before: was.percent, percent: n.percent, planned: n.plannedPercent, score: n.score, health: n.health,
-    problems, finished, next: doNext(tasks, today).map(({ task, step }) => ({ task: task.id, step })),
+    problems: [...problems, ...work.extra], finished, next: doNext(tasks, today).map(({ task, step }) => ({ task: task.id, step })),
   }
   const changed = tasks.filter((t, i) => t !== before[i] && !isDropped(t))
   // Together, so that progress and the last checked commit always belong to each other.
   return db.saveAll([
     { ...row, data },
-    { ...projectRow, data: { ...project, checked: { sha: check.commit, at } } },
+    { ...projectRow, data: { ...project, checked: { sha: check.commit, at, pushed: check.pushed || '' } } },
     ...changed.map(({ id, ...d }) => ({ collection: 'tasks', id, data: d })),
   ])
 }
@@ -163,7 +175,8 @@ async function step(db, id) {
     const [project, taskRows] = await Promise.all([db.get('projects', row.data.project), db.of('tasks', row.data.project)])
     if (!project) throw new Stop('gone')
     const tasks = withId(taskRows)
-    const next = row.data.step === 'reading' ? await read(row.data, project.data, tasks) : await compare(row.data, tasks)
+    const last = async () => (await db.of('checks', row.data.project)).filter((c) => c.data.state === 'done').sort((a, b) => b.data.started.localeCompare(a.data.started))[0]?.data
+    const next = row.data.step === 'reading' ? await read(row.data, project.data, tasks, await last()) : await compare(row.data, tasks)
     const { lock: _, ...data } = next
     return { rows: [await db.update(row, data)].filter(Boolean) }
   } catch (e) {
@@ -179,13 +192,8 @@ async function step(db, id) {
 
 export async function POST(request) {
   const fail = (error, status) => Response.json({ error }, { status })
-  const authorization = request.headers.get('authorization') || ''
-  const token = authorization.replace(/^Bearer /, '')
-  if (!token) return fail('signed_out', 401)
-  const client = createClient(process.env.VITE_SUPABASE_URL, process.env.VITE_SUPABASE_KEY, { auth: { persistSession: false }, global: { headers: { Authorization: authorization } } })
-  const { data, error } = await client.auth.getUser(token)
-  if (error || !data.user) return fail('signed_out', 401)
-  const db = store(client, data.user.id)
+  const db = await signedIn(request)
+  if (!db) return fail('signed_out', 401)
   const body = (await request.json().catch(() => null)) || {}
   const id = typeof body.id === 'string' ? body.id : ''
   try {
@@ -201,7 +209,7 @@ export async function POST(request) {
       const p = (await db.get('projects', id))?.data
       if (!p?.repo || !p.checked?.sha) return Response.json({ commits: 0 })
       await repoInfo(p.repo)
-      const sha = await latest(p.repo)
+      const { sha } = await latest(p.repo)
       return Response.json({ commits: sha === p.checked.sha ? 0 : (await changes(p.repo, p.checked.sha, sha))?.commits ?? null })
     }
     if (body.action === 'start') return Response.json({ rows: [await start(db, id, body.full)] })

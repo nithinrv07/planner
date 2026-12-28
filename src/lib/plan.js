@@ -168,5 +168,7 @@ export function planDocs({ draft, source, project, projectId, now }) {
   ]
 }
 
-export const planOf = (data, projectId) =>
-  Object.values(data.plans || {}).filter((p) => p.project === projectId).sort((a, b) => b.version - a.version)[0]
+// Every version of a project's plan, the original first. The page works from the newest one.
+export const plansOf = (data, projectId) =>
+  Object.entries(data.plans || {}).map(([id, p]) => ({ ...p, id })).filter((p) => p.project === projectId).sort((a, b) => a.version - b.version)
+export const planOf = (data, projectId) => plansOf(data, projectId).at(-1)

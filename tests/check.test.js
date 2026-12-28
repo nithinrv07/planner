@@ -115,6 +115,26 @@ test('made-up evidence is refused', async () => {
   }
 })
 
+test('substantial code without a task is asked about, once', async () => {
+  const chat = 'export function chat() {}\n'.repeat(300)
+  git.commits.c1 = { ...LOGIN, 'src/chat.js': chat }
+  const judge = robot()
+  let answer = () => ({ features: [{ name: 'Chat', files: ['src/chat.js', 'src/ghost.js'] }] })
+  ask = (body) => (/belong to none of the tasks/.test(body.systemInstruction.parts[0].text) ? answer() : judge(body))
+  const extra = { kind: 'extra', name: 'Chat', files: ['src/chat.js'] }
+  expect((await check()).problems).toEqual([extra])
+  expect((await check()).problems).toEqual([extra]) // still open without new commits
+  git.commits.c2 = { ...FULL, 'src/chat.js': `${chat}//` }
+  git.head = 'c2'
+  expect((await check()).problems).toEqual([extra]) // and not doubled
+  get('projects', 'p').known = ['src/chat.js']
+  expect((await check({ full: true })).problems).toEqual([])
+  // The check does not depend on this answer
+  get('projects', 'p').known = []
+  answer = () => new Response('{}', { status: 403 })
+  expect(await check({ full: true })).toMatchObject({ state: 'done', percent: 80, problems: [] })
+})
+
 test('a failed check keeps the old progress and commit', async () => {
   await check()
   const before = structuredClone([get('tasks', 't'), get('projects', 'p')])

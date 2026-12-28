@@ -1,6 +1,6 @@
 // Comparing code with a plan's checklists. The AI points at code. Everything it claims is
 // verified here, and the numbers are calculated in src/lib/progress.js.
-import { isDropped, statusFromChecklist, statusOf } from '../src/lib/progress.js'
+import { FINISHED, isBuilt, isDropped, statusFromChecklist, statusOf } from '../src/lib/progress.js'
 import { hideSecrets } from './ai.js'
 
 /* ---------- which files may be read ---------- */
@@ -97,6 +97,26 @@ export const judgeText = (jobs, tasks, files) =>
     })
     .join('\n\n')}\n\nCODE\n${Object.entries(files).map(([p, body]) => `===== FILE ${p}\n${body}`).join('\n\n')}`
 
+/* ---------- code that belongs to no task ---------- */
+export const EXTRA_SCHEMA = { type: 'object', required: ['features'], properties: { features: list({ name: text, files: { type: 'array', items: text } }) } }
+export const EXTRA = `You get the tasks of a plan, and files of its repository with the names of their functions. Name features that are built in these files but belong to none of the tasks, not even loosely. ${DATA}
+- Only whole features that a person would notice, the largest first, at most 3. Shared helpers, settings, styling, login and set-up are not features.
+- name: 2 to 6 simple words. files: their paths, exactly as given.
+- If you are unsure, leave it out. An empty list is a good answer.`
+const LOGIC = /\.(m?[jt]sx?|vue|svelte|py|ipynb|java|kts?|scala|go|rs|rb|php|cs|cpp|cc|c|swift|dart|sql)$/i
+const TESTING = /(^|\/)(tests?|__tests__|spec|e2e|cypress|scripts?|config)\/|[.-](test|spec|config|d)\.[^/]+$/i
+export const isLogic = (path) => LOGIC.test(path) && !TESTING.test(path)
+const SUBSTANTIAL = 4000 // letters of code
+export const weight = (paths, sizes) => paths.reduce((a, p) => a + (sizes[p] || 0), 0)
+export const isSubstantial = (paths, sizes) => weight(paths, sizes) >= SUBSTANTIAL
+export function readExtra(value, sizes) {
+  const used = new Set()
+  return (Array.isArray(value?.features) ? value.features : [])
+    .map((f) => ({ name: flat(f?.name).slice(0, 80), files: [...new Set(Array.isArray(f?.files) ? f.files : [])].filter((p) => Object.hasOwn(sizes, p)) }))
+    .filter((f) => f.name && isSubstantial(f.files, sizes) && !f.files.every((p) => used.has(p)) && f.files.forEach((p) => used.add(p)) === undefined)
+    .slice(0, 3)
+}
+
 const flat = (s) => String(s ?? '').replace(/\s+/g, ' ').trim()
 // Spaces and punctuation may differ between a quote and the file. The words and their order may not.
 const words = (s) => String(s ?? '').replace(/[^\p{L}\p{N}_]+/gu, ' ').trim()
@@ -152,14 +172,17 @@ export function applyResults(tasks, results, { sha, passed, full = true }) {
     })
     const task = { ...t, checklist, seen: sha }
     const missing = checklist.filter((i) => i.kind !== 'test' && !i.found).map((i) => i.t)
-    if (t.confirmed || t.override) {
-      if (statusOf(t) === 'verified' && missing.length) problems.push({ kind: 'missing', task: t.id, items: missing })
+    const proved = statusFromChecklist(checklist, passed)
+    const said = t.said && !isBuilt({ status: proved })
+    if (t.confirmed || t.override || said) {
+      if (isBuilt(t) && missing.length) problems.push({ kind: 'missing', task: t.id, items: missing })
+      if (!isBuilt(t) && isBuilt({ status: proved })) problems.push({ kind: 'found', task: t.id, items: [FINISHED] })
       return task
     }
-    task.status = statusFromChecklist(checklist, passed)
+    if (t.said) task.said = '' // the code is there now, so from here on the checks decide
+    task.status = proved === 'not_started' && t.began ? 'in_progress' : proved
     if (gone.length) problems.push({ kind: 'gone', task: t.id, items: gone })
-    const built = (s) => ['code_complete', 'verified'].includes(s)
-    if (built(task.status) && !built(statusOf(t))) finished.push(t.id)
+    if (isBuilt(task) && !isBuilt(t)) finished.push(t.id)
     return task
   })
   return { tasks: next, problems, finished }

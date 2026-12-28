@@ -9,7 +9,8 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      workbox: { importScripts: ['/push.js'], globPatterns: ['**/*.{js,css,html,svg,png,woff2}'] },
+      injectRegister: false, // src/lib/newVersion.js does it
+      workbox: { skipWaiting: true, clientsClaim: true, importScripts: ['/push.js'], globPatterns: ['**/*.{js,css,html,svg,png,woff2}'] },
       manifest: {
         name: 'Planner',
         short_name: 'Planner',

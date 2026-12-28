@@ -5,6 +5,7 @@ import { events, eventsOn, list, rupees, tripLegs } from '../lib/calc.js'
 import { HOLIDAYS, TICKET, TYPES } from '../lib/constants.js'
 import { addMonths, daysBetween, daysInMonth, fmtFull, fmtLong, fmtMonth, isDate, relative, toDate } from '../lib/dates.js'
 import { useStore } from '../lib/store.jsx'
+import { useSwipe } from '../lib/swipe.js'
 
 const WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
@@ -102,10 +103,13 @@ export default function Calendar() {
   const month = day.slice(0, 7)
   const evs = events(data, now).filter((e) => shown.includes(e.type))
   const blanks = (toDate(`${month}-01`).getDay() + 6) % 7
+  const [slide, setSlide] = useState(0)
   const move = (n) => {
+    setSlide(n)
     const m = addMonths(month, n)
     setPicked(m === now.slice(0, 7) ? null : `${m}-01`)
   }
+  const swipe = useSwipe(move)
   const toggle = (k) => setShown((s) => (s.includes(k) ? s.filter((x) => x !== k) : [...s, k]))
 
   return (
@@ -125,7 +129,7 @@ export default function Calendar() {
               </button>
             ))}
           </div>
-          <div className="grid grid-cols-7 gap-1">
+          <div key={month} className={`grid touch-pan-y grid-cols-7 gap-1 slide-${slide}`} {...swipe}>
             {WEEK.map((d) => <span key={d} className="text-center text-sm text-mute">{d}</span>)}
             {blanks > 0 && <span style={{ gridColumn: `span ${blanks}` }} />}
             {Array.from({ length: daysInMonth(month) }, (_, i) => {

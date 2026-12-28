@@ -43,7 +43,10 @@ export async function repoInfo(repo) {
   if (info.private) throw new GitError('repo_private')
   return { owner: info.owner.login, name: info.name, branch: info.default_branch }
 }
-export const latest = async (repo) => (await api(`${base(repo)}/commits/${encodeURIComponent(repo.branch)}`)).sha
+export async function latest(repo) {
+  const c = await api(`${base(repo)}/commits/${encodeURIComponent(repo.branch)}`)
+  return { sha: c.sha, at: c.commit?.committer?.date || '' }
+}
 
 // [{ path, size }] of a commit
 export async function tree(repo, sha) {

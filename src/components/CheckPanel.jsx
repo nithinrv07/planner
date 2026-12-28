@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { askCheck } from '../lib/askCheck.js'
+import { askCheck } from '../lib/ask.js'
 import { supabase } from '../lib/backend.js'
 import { STEPS, ago, checkError, checksOf } from '../lib/check.js'
 import { useStore } from '../lib/store.jsx'
@@ -62,12 +62,12 @@ function Steps({ check }) {
   )
 }
 
-export function CheckPanel({ project }) {
+// `news` is the number of commits since the last check, or null when GitHub cannot count them.
+export function CheckPanel({ project, news, setNews }) {
   const { data, accept, notify } = useStore()
   const [active, setActive] = useState(false)
   const [error, setError] = useState('')
   const [form, setForm] = useState(false)
-  const [news, setNews] = useState(0)
   const alive = useRef(true)
   const { id, repo, checked } = project
   const checks = checksOf(data, id)
@@ -86,7 +86,7 @@ export function CheckPanel({ project }) {
     setNews(0)
     if (supabase && sha) askCheck({ action: 'news', id }).then((r) => live && setNews(r.commits), () => {})
     return () => void (live = false)
-  }, [id, sha])
+  }, [id, sha, setNews])
 
   // Each step is a request of its own, until the check is done or has failed.
   async function run(options) {
