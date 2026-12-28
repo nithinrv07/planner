@@ -1,5 +1,11 @@
 [
   {
+    "id": 3,
+    "items": [
+      "In Study, add your timetable or exam dates from a photo or a PDF"
+    ]
+  },
+  {
     "id": 2,
     "items": [
       "Add a hackathon with just its name and two dates",

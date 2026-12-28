@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useDialog } from '../components/ItemDialog.jsx'
+import { FromPhoto } from '../components/FromPhoto.jsx'
 import { ClassList, StudyList, Unit, useUnits } from '../components/StudyParts.jsx'
 import { Button, DaysLeft, Empty, Heading, Item, List } from '../components/ui.jsx'
 import { classesFor, exams, list, studyPlan } from '../lib/calc.js'
@@ -92,6 +93,7 @@ export default function Study() {
     <div className="grid gap-10">
       <h1 className="-mb-4 text-[34px]">Study</h1>
       <Timetable />
+      <FromPhoto />
       <section id="plan" className="scroll-mt-20">
         <Heading title="Study plan" />
         <p className="mb-3 text-mute">Your units are spread over the days before each exam. If you miss a day, the plan adjusts itself.</p>

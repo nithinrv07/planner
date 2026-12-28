@@ -307,7 +307,7 @@ export function classesOn(data, day) {
 export const duration = (m) => [m >= 60 && `${Math.floor(m / 60)} h`, m % 60 && `${m % 60} min`].filter(Boolean).join(' ')
 
 /* ---------- study plan ---------- */
-const EXAM = /exam|assessment|theory|practical|test|viva|quiz|\bia\b/i
+export const EXAM = /exam|assessment|theory|practical|test|viva|quiz|\bia\b/i
 export const exams = (data, now) =>
   list(data.tasks)
     .filter((t) => t.type === 'academic' && !t.done && !isRepeating(t) && isDate(t.date) && t.date >= now && (t.units?.length || EXAM.test(t.title)))

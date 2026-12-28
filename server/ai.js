@@ -22,7 +22,7 @@ export const hideSecrets = (text, isCode = false) =>
     .replace(isCode ? /((?:password|passwd|secret|token|api[_-]?key)["']?[ \t]*[:=][ \t]*["'`])[^\s"'`]{6,}/gi : /((?:password|passwd|secret|token|api[_-]?key)["']?[ \t]*[:=][ \t]*["']?)[^\s"',]{6,}/gi, '$1[hidden]')
 
 // `models` loses each one that fails, so a retry does not wait for it again.
-async function ask({ system, text, schema, signal, models, pause }) {
+async function ask({ system, text, file, schema, signal, models, pause }) {
   const key = process.env.AI_API_KEY
   if (!key) throw new AiError('no_key')
   let last = 'unavailable'
@@ -37,7 +37,7 @@ async function ask({ system, text, schema, signal, models, pause }) {
         headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: system }] },
-          contents: [{ role: 'user', parts: [{ text }] }],
+          contents: [{ role: 'user', parts: [...(file ? [{ inlineData: { mimeType: file.type, data: file.data } }] : []), { text }] }],
           generationConfig: { responseMimeType: 'application/json', responseJsonSchema: schema, thinkingConfig: { thinkingLevel: 'LOW' } },
         }),
       })
@@ -63,13 +63,14 @@ async function ask({ system, text, schema, signal, models, pause }) {
 
 // Asks for JSON and checks it. `check(value, isLastTry)` returns a list of faults.
 // A faulty answer is asked for once more, with the faults named.
+// `file` is a photo or PDF as { type, data }, with the data in base64.
 // Give `models` to remember over several questions which model did not answer.
-export async function askJson({ system, text, schema, check, signal, pause = 3000, models = [...MODELS] }) {
+export async function askJson({ system, text, file, schema, check, signal, pause = 3000, models = [...MODELS] }) {
   let faults = []
   if (!models.length) models.push(MODELS.at(-1))
   for (const lastTry of [false, true]) {
     const again = faults.length ? `\n\nYour previous answer was refused: ${faults.slice(0, 10).join('; ')}. Put that right.` : ''
-    const answer = await ask({ system: system + again, text, schema, signal, models, pause })
+    const answer = await ask({ system: system + again, text, file, schema, signal, models, pause })
     let value
     try {
       value = JSON.parse(answer)

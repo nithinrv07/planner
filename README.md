@@ -37,6 +37,10 @@ Every 5 minutes the database calls `/api/send-reminders`, which works out what i
 
 Every hour the script sends new contest emails from your own email domain to `/api/mail`. That reads the dates, prize and link (`server/mail.js`) and keeps those, not the email.
 
+## Timetable and exams from a photo
+
+In Study, a photo or PDF of a timetable or exam schedule is read by Gemini (`api/schedule.js`, `src/lib/schedule.js`, needs `AI_API_KEY`). Unlike a project plan, the picture or PDF itself is sent to Google. The server does not keep it, and only the rows you tick are saved.
+
 ## Phone widget
 
 Run `supabase/calendar.sql`. Settings then gives each person a private calendar link (`/api/calendar`) to add to Google Calendar, whose Home screen widget shows it.
