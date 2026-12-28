@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
+import { checksOf, openProblems, proofLink } from '../lib/check.js'
 import { statusesFor } from '../lib/constants.js'
 import { daysBetween, fmt, isDate, relative } from '../lib/dates.js'
 import { HEALTH, STATUS, confirmTask, doNext, dueOf, hasEffort, hours, projectNumbers, projectTasks, startTask, statusOf, taskProgress, unconfirmTask, waitsFor, effortOf } from '../lib/progress.js'
 import { useStore } from '../lib/store.jsx'
+import { CheckPanel } from './CheckPanel.jsx'
 import { useDialog } from './ItemDialog.jsx'
 import { Bar, Button, Heading, Item, List, Options, Tag } from './ui.jsx'
 
@@ -71,9 +73,13 @@ function Task({ task: t, project, tasks, open, setOpen }) {
               <h3 className="text-base">Checklist</h3>
               <ul>
                 {items.map((i, n) => (
-                  <li key={n} className="flex items-start justify-between gap-3 py-1.5">
-                    <span className="min-w-0">{i.t}</span>
-                    <span className="shrink-0 text-sm text-mute">{i.kind === 'test' ? 'Test, ' : ''}{i.found ? 'found' : 'not found yet'}</span>
+                  <li key={n} className="py-1.5">
+                    <div className="flex items-start justify-between gap-3">
+                      <span className="min-w-0">{i.t}</span>
+                      <span className="shrink-0 text-sm text-mute">{i.kind === 'test' ? 'Test, ' : ''}{i.found ? 'found' : 'not found yet'}</span>
+                    </div>
+                    {i.note && <p className="text-sm text-mute">{i.note}</p>}
+                    {i.found && i.path && project.repo && <a className="inline-block py-2 text-sm underline" href={proofLink(project.repo, i)} target="_blank" rel="noopener">{i.path}{i.line ? `, line ${i.line}` : ''}</a>}
                   </li>
                 ))}
               </ul>
@@ -101,6 +107,7 @@ export function ProjectPage({ project, plan }) {
   const tasks = projectTasks(data, project.id)
   const n = projectNumbers(project, tasks, now)
   const next = doNext(tasks, now)
+  const problems = openProblems(checksOf(data, project.id).find((c) => c.state === 'done'), tasks)
   const known = new Set(n.milestones.map((m) => m.id))
   const groups = [
     ...n.milestones.map((m) => ({ ...m, tasks: tasks.filter((t) => t.milestone === m.id) })),
@@ -126,8 +133,24 @@ export function ProjectPage({ project, plan }) {
           <p>{n.deadline ? <><strong className="font-semibold">Due {fmt(n.deadline)}</strong> <span className="text-mute">{relative(daysBetween(now, n.deadline))}</span></> : 'No deadline. Add one to be warned when you fall behind.'}</p>
           {!n.deadline && <Button look="card" onClick={() => edit('project', project.id)}>Add a deadline</Button>}
         </div>
-        <p className="text-sm text-mute">Not checked against the code yet</p>
+        <CheckPanel project={project} />
       </section>
+      {problems.length > 0 && (
+        <section>
+          <Heading title="Problems and questions" />
+          <List>
+            {problems.map((p) => (
+              <Item key={p.task + p.kind}>
+                <div className="min-w-0 flex-1 wrap-anywhere">
+                  <p className="font-semibold">{p.kind === 'missing' ? `You marked "${p.title}" as done, but some of it is not in the code. Is it on another branch?` : `"${p.title}" was moved back. This was in the code before and is gone now.`}</p>
+                  <p className="text-sm text-mute">{p.items.join(', ')}</p>
+                </div>
+                <Button onClick={() => show(p.task)} aria-label={`Open ${p.title}`}>Open</Button>
+              </Item>
+            ))}
+          </List>
+        </section>
+      )}
       <div className="grid items-start gap-9 lg:grid-cols-2">
         <section>
           <Heading title="Do next" />

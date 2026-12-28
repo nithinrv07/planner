@@ -106,7 +106,9 @@ export function StoreProvider({ backend, children }) {
     const remove = async (c, item, text = 'Deleted') => {
       if (await del(c, item.id)) notify(text, () => save(c, item.id, item))
     }
-    return { save, saveMany, patch, del, remove }
+    // Rows that the server has already saved
+    const accept = (rows) => rows.forEach((row) => dispatch({ type: 'row', row }))
+    return { save, saveMany, patch, del, remove, accept }
   }, [backend, notify])
 
   const value = useMemo(

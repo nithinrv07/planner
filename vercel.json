@@ -1,3 +1,6 @@
 {
-  "functions": { "api/plan.js": { "maxDuration": 180 } }
+  "functions": {
+    "api/plan.js": { "maxDuration": 180 },
+    "api/check.js": { "maxDuration": 180 }
+  }
 }

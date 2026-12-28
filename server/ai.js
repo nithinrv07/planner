@@ -1,6 +1,6 @@
 // The only place that talks to an AI service. To change the service, replace `ask`.
 // Asked in this order when one is busy, slow or over its limit. The last one gets a second chance.
-const MODELS = ['gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-flash-lite-latest']
+export const MODELS = ['gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-flash-lite-latest']
 const PATIENCE = 45e3 // how long a model may take before the next is asked
 const ADDRESS = 'https://generativelanguage.googleapis.com/v1beta/models'
 
@@ -12,13 +12,14 @@ export class AiError extends Error {
 }
 
 // Passwords and keys that slipped into a text are hidden before it leaves the server.
-export const hideSecrets = (text) =>
+// In program code a password counts only when it is written out in quotes, so `token = getToken()` stays readable.
+export const hideSecrets = (text, isCode = false) =>
   text
     .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g, '[hidden]')
     .replace(/\b(?:sk|pk|rk|sb_secret|sb_publishable|ghp|gho|ghs|github_pat|glpat|xox[abpr])[-_][A-Za-z0-9_-]{16,}/g, '[hidden]')
     .replace(/\b(?:AKIA|ASIA)[A-Z0-9]{16}\b|\bAIza[\w-]{30,}|\beyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]+/g, '[hidden]')
     .replace(/(\w+:\/\/[^\s:/@]+:)[^\s@/]+@/g, '$1[hidden]@')
-    .replace(/((?:password|passwd|secret|token|api[_-]?key)["']?[ \t]*[:=][ \t]*["']?)[^\s"',]{6,}/gi, '$1[hidden]')
+    .replace(isCode ? /((?:password|passwd|secret|token|api[_-]?key)["']?[ \t]*[:=][ \t]*["'`])[^\s"'`]{6,}/gi : /((?:password|passwd|secret|token|api[_-]?key)["']?[ \t]*[:=][ \t]*["']?)[^\s"',]{6,}/gi, '$1[hidden]')
 
 // `models` loses each one that fails, so a retry does not wait for it again.
 async function ask({ system, text, schema, signal, models, pause }) {
@@ -62,9 +63,10 @@ async function ask({ system, text, schema, signal, models, pause }) {
 
 // Asks for JSON and checks it. `check(value, isLastTry)` returns a list of faults.
 // A faulty answer is asked for once more, with the faults named.
-export async function askJson({ system, text, schema, check, signal, pause = 3000 }) {
+// Give `models` to remember over several questions which model did not answer.
+export async function askJson({ system, text, schema, check, signal, pause = 3000, models = [...MODELS] }) {
   let faults = []
-  const models = [...MODELS]
+  if (!models.length) models.push(MODELS.at(-1))
   for (const lastTry of [false, true]) {
     const again = faults.length ? `\n\nYour previous answer was refused: ${faults.slice(0, 10).join('; ')}. Put that right.` : ''
     const answer = await ask({ system: system + again, text, schema, signal, models, pause })

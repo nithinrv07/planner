@@ -5,6 +5,7 @@ import { Progress, ProjectActions } from '../components/ProjectPage.jsx'
 import { Button, Empty, Heading, Item, List, Tag } from '../components/ui.jsx'
 import { isActive, list, matchingIdeas, projectType, results, resumeText, upcomingDates } from '../lib/calc.js'
 import { KINDS, RESULTS, statusesFor } from '../lib/constants.js'
+import { ago } from '../lib/check.js'
 import { planOf } from '../lib/plan.js'
 import { projectNumbers, projectTasks } from '../lib/progress.js'
 import { daysBetween, fmt, isDate, relative } from '../lib/dates.js'
@@ -40,6 +41,7 @@ function PlanBox({ p, go }) {
   return (
     <div className="grid gap-2">
       <Progress numbers={n} />
+      {p.checked && <p className="-mt-1 text-sm text-mute">Checked {ago(p.checked.at)}</p>}
       <Button look="card" onClick={() => go(`plan/${p.id}`)} aria-label={`Open the project page of ${p.name}`}>Open project page</Button>
     </div>
   )

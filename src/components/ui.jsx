@@ -73,6 +73,6 @@ export const When = ({ event: e }) => (
 
 export const Bar = ({ percent, hot }) => (
   <div className="h-4 overflow-hidden rounded-lg bg-line">
-    <div className={`h-full ${hot ? 'bg-trip' : 'bg-money'}`} style={{ width: `${Math.min(100, percent)}%` }} />
+    <div className={`h-full transition-[width] duration-700 ease-out ${hot ? 'bg-trip' : 'bg-money'}`} style={{ width: `${Math.min(100, percent)}%` }} />
   </div>
 )

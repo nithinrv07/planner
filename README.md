@@ -49,6 +49,8 @@ To have plans read for you, make a free Gemini key at aistudio.google.com/apikey
 
 A project with a plan has its own page (`#plan/<id>`, `src/components/ProjectPage.jsx`): progress, what to do next, milestones and tasks.
 
+**Check** (`api/check.js`, `server/check.js`, `server/github.js`) reads a public GitHub repo, compares it with the checklists and saves the result. Every "found" needs a file and a quoted line that really exist at that commit. The repo's code is never run. `GITHUB_TOKEN` is optional: a fine-grained token with "Public repositories (read-only)" raises GitHub's hourly limit.
+
 ## Where things are
 
 | Path | What |
