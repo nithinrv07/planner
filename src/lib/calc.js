@@ -230,6 +230,33 @@ export function calendarLink(e) {
   return `https://calendar.google.com/calendar/render?${q}`
 }
 
+/* ---------- check out ---------- */
+export const lastChance = (x) => x.deadline || x.event || addDays(x.sent, 30)
+
+// Hackathons from email that are still open, soonest first. The same one is often sent twice.
+export function checkout(data, now) {
+  const seen = new Set()
+  const keys = (x) => [x.link && x.link.replace(/[?#].*$/, '').replace(/\/$/, '').toLowerCase(), x.name.toLowerCase()].filter(Boolean)
+  return list(data.checkout)
+    .sort((a, b) => (a.state === 'new') - (b.state === 'new') || (b.sent || '').localeCompare(a.sent || '') || a.id.localeCompare(b.id))
+    .filter((x) => {
+      const known = keys(x).some((k) => seen.has(k))
+      keys(x).forEach((k) => seen.add(k))
+      return !known && x.state === 'new' && lastChance(x) >= now
+    })
+    .sort((a, b) => !(a.deadline || a.event) - !(b.deadline || b.event) || lastChance(a).localeCompare(lastChance(b)))
+}
+
+export const checkoutProject = (x, now) => ({
+  kind: 'hackathon', status: 'found', name: x.name, link: x.link || '', updated: now, tags: [], checklist: [],
+  dates: [
+    { label: 'Registration closes', date: x.deadline },
+    { label: 'Submission', date: x.submit },
+    { label: 'Event', date: x.event, end: x.eventEnd || '' },
+  ].filter((d) => isDate(d.date)),
+  notes: [x.about, x.prize && `Prize: ${x.prize}`, x.team && `Team size: ${x.team}`, x.by && `Organiser: ${x.by}`, x.mode && `Mode: ${x.mode}`].filter(Boolean).join('\n'),
+})
+
 /* ---------- archive ---------- */
 export const dropTask = (now) => ({ done: true, doneOn: '', droppedOn: now })
 
@@ -251,6 +278,10 @@ export function archive(data, now) {
       back: { status: 'open', droppedOn: '', reviewed: now }, undo: { status: i.status, droppedOn: i.droppedOn || '', reviewed: i.reviewed || '' },
     })),
     ...pick('trips', (t) => isDate(t.travel) && (t.back || t.travel) < now, (t) => ({ title: t.name, sub: TICKET[t.status], date: t.travel, form: 'trip' })),
+    ...pick('checkout', (x) => x.state === 'skipped', (x) => ({
+      title: x.name, sub: 'Skipped', date: x.skippedOn, text: x.about,
+      back: { state: 'new', skippedOn: '' }, undo: { state: 'skipped', skippedOn: x.skippedOn || '' },
+    })),
     ...pick('spends', (s) => isDate(s.date) && s.date.slice(0, 7) < month, (s) => ({
       title: `${s.note || 'Money'}: ${s.kind === 'in' ? '+' : ''}${rupees(num(s.amount))}`, date: s.date, form: 'spend',
       sub: s.kind === 'in' ? 'Money in' : s.kind === 'lent' ? (s.settled ? 'Paid back' : 'Owed to you') : s.cat || 'Other',

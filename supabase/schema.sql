@@ -5,7 +5,7 @@ create sequence if not exists public.docs_rev;
 
 create table if not exists public.docs (
   user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
-  collection text not null check (collection in ('tasks', 'projects', 'ideas', 'trips', 'spends', 'diary', 'settings')),
+  collection text not null check (collection in ('tasks', 'projects', 'ideas', 'trips', 'spends', 'diary', 'settings', 'checkout')),
   id text not null check (length(id) between 1 and 100),
   data jsonb not null check (jsonb_typeof(data) = 'object'),
   rev bigint not null default 0,

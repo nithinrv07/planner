@@ -4,6 +4,7 @@ import { SignIn } from './components/SignIn.jsx'
 import { localBackend, supabase, supabaseBackend } from './lib/backend.js'
 import { StoreProvider } from './lib/store.jsx'
 import Calendar from './tabs/Calendar.jsx'
+import CheckOut from './tabs/CheckOut.jsx'
 import Ideas from './tabs/Ideas.jsx'
 import Money from './tabs/Money.jsx'
 import Projects from './tabs/Projects.jsx'
@@ -13,6 +14,7 @@ import Today from './tabs/Today.jsx'
 const TABS = {
   today: ['Today', 'daily', Today],
   calendar: ['Calendar', 'trip', Calendar],
+  checkout: ['Check out', 'acad', CheckOut],
   projects: ['Projects', 'proj', Projects],
   ideas: ['Ideas', 'idea', Ideas],
   money: ['Money', 'money', Money],

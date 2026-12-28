@@ -1,6 +1,6 @@
 // Saves show at once and roll back if the server refuses them.
 // `docs` is what the server has confirmed, `pending` is what is still being sent.
-export const COLLECTIONS = ['tasks', 'projects', 'ideas', 'trips', 'spends', 'diary', 'settings']
+export const COLLECTIONS = ['tasks', 'projects', 'ideas', 'trips', 'spends', 'diary', 'settings', 'checkout']
 export const emptyDocs = () => Object.fromEntries(COLLECTIONS.map((c) => [c, {}]))
 export const initial = { docs: emptyDocs(), revs: {}, touched: {}, pending: [], ready: false }
 

@@ -30,6 +30,13 @@ On Vercel, add the same two variables to the project and deploy again.
 
 Every 5 minutes the database calls `/api/send-reminders`, which works out what is due (`src/lib/reminders.js`) and sends it.
 
+## Hackathons from Gmail
+
+1. Run `supabase/mail.sql` in the Supabase SQL editor.
+2. In the planner, open Check out and follow "Connect Gmail". It gives you a script to paste into script.google.com, in the Google account that gets the emails.
+
+Every hour the script sends new contest emails from your own email domain to `/api/mail`. That reads the dates, prize and link (`server/mail.js`) and keeps those, not the email.
+
 ## Where things are
 
 | Path | What |
@@ -37,5 +44,5 @@ Every 5 minutes the database calls `/api/send-reminders`, which works out what i
 | `src/lib/calc.js`, `src/lib/dates.js` | Date and money calculations, as pure functions |
 | `src/lib/backend.js` | `listen`, `save`, `patch`, `del` for this browser and for Supabase |
 | `src/lib/state.js` | Shows changes at once and rolls back failed saves |
-| `src/tabs` | The five tabs |
+| `src/tabs` | The tabs |
 | `tests` | `npm test`. The database rules run in an in-memory Postgres |

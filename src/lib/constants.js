@@ -33,6 +33,7 @@ export const ARCHIVE = {
   projects: ['Projects', 'proj'],
   ideas: ['Ideas', 'idea'],
   trips: ['Trips', 'trip'],
+  checkout: ['Check out', 'acad'],
   spends: ['Money', 'money'],
   diary: ['Diary', 'hack'],
 }

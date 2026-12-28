@@ -80,3 +80,25 @@ test('alerts: only the token opens the sender functions, and each alert is claim
   expect(await claim(['a', 'b'])).toEqual(['a'])
   expect(await as('authenticated', A, 'select * from push_subscriptions')).toEqual([])
 })
+
+test('check out: a key adds only to its own page, and known emails stay as they are', async () => {
+  const sql = readFileSync(new URL('../supabase/mail.sql', import.meta.url), 'utf8')
+  await db.exec(sql)
+  await db.exec(sql)
+  await expect(as('anon', '', 'select * from mail_link()')).rejects.toThrow(/permission denied/)
+  const [{ token, last_at }] = await as('authenticated', A, 'select * from mail_link()')
+  expect(last_at).toBe(null)
+  expect((await as('authenticated', A, 'select * from mail_link()'))[0].token).toBe(token)
+  expect((await as('authenticated', B, 'select * from mail_link()'))[0].token).not.toBe(token)
+
+  const add = async (t, rows) => (await as('anon', '', 'select add_checkout($1, $2) n', [t, JSON.stringify(rows)]))[0].n
+  await expect(add('wrong', [])).rejects.toThrow(/not allowed/)
+  await expect(add(null, [])).rejects.toThrow(/not allowed/)
+  await expect(as('authenticated', A, `select add_checkout('${token}', '[]')`)).rejects.toThrow(/permission denied/)
+  expect(await add(token, [{ id: 'm1', data: { name: 'x', state: 'new' } }])).toBe(1)
+  await as('authenticated', A, `select * from patch_doc('checkout', 'm1', '{"state":"skipped"}')`)
+  expect(await add(token, [{ id: 'm1', data: { name: 'x', state: 'new' } }, { id: 'm2', data: { name: 'y' } }])).toBe(1)
+  expect((await as('authenticated', A, `select data from docs where id = 'm1'`))[0].data.state).toBe('skipped')
+  expect(await as('authenticated', B, `select * from docs where collection = 'checkout'`)).toEqual([])
+  expect((await as('authenticated', A, 'select * from mail_link()'))[0].last_at).not.toBe(null)
+})
