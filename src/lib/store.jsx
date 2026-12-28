@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { iso } from './dates.js'
 import { initial, reducer, view } from './state.js'
+import { hideSplash } from './splash.js'
 
 const Store = createContext(null)
 export const useStore = () => useContext(Store)
@@ -50,6 +51,11 @@ export function StoreProvider({ backend, children }) {
       }),
     [backend],
   )
+
+  // Offline still opens, so the message about it can be read.
+  useEffect(() => {
+    if (state.ready || offline) hideSplash()
+  }, [state.ready, offline])
 
   const actions = useMemo(() => {
     // Writes to one item go out in order. Each resolves to true or false.

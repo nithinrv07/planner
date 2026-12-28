@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { googleIsOn, linkError, supabase } from '../lib/backend.js'
+import { hideSplash } from '../lib/splash.js'
 import { Button } from './ui.jsx'
 
 export function SignIn() {
@@ -8,6 +9,7 @@ export function SignIn() {
   const [busy, setBusy] = useState(false)
   const [google, setGoogle] = useState(false)
   useEffect(() => {
+    hideSplash()
     googleIsOn().then(setGoogle)
   }, [])
   const redirect = window.location.origin
