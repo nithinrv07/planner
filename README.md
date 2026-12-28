@@ -53,6 +53,8 @@ A project with a plan has its own page (`#plan/<id>`, `src/components/ProjectPag
 
 A plan can be pasted or taken from a PDF, Word (DOCX), text or Markdown file. The file is read in the browser (`src/lib/files.js`) and never uploaded; only the text you see in the box is sent.
 
+GitHub runs the tests after every push (`.github/workflows/tests.yml`). The Check button reads that result: only a commit with passing tests can take a task past 80% without your own confirmation.
+
 **Updates** (`api/update.js`, `src/lib/update.js`) turns a written update into proposed changes. Only the ones you tick are saved. Adding or dropping a task makes a new version of the plan, and the original never changes. A status you correct yourself is never overwritten by a check, which can only ask about it.
 
 **+ Today** plans a project task for today (`date` on the same task, no copy). A tick in Today is the task's status: code counts as built (80%) until it is tested or a check confirms it. Milestones and due tasks are in the calendar and in the alerts, and a project deadline on the day of an exam or hackathon, or the day before, gives a warning.
